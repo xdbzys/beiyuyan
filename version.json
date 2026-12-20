@@ -1,12 +1,12 @@
 {
   "product": "背语雁",
   "packageName": "com.beiyuyan.wenyan",
-  "version": "1.18.2",
-  "versionCode": 131,
-  "apkVersion": "1.18.2",
-  "apkVersionCode": 131,
-  "webVersion": "1.18.2",
-  "webVersionCode": 131,
+  "version": "1.18.3",
+  "versionCode": 132,
+  "apkVersion": "1.18.3",
+  "apkVersionCode": 132,
+  "webVersion": "1.18.3",
+  "webVersionCode": 132,
   "minVersionCode": 100,
   "releaseDate": "2026-12-20",
   "minSdk": 21,
@@ -15,6 +15,6 @@
   "apkUrl": "./背文雁.apk",
   "apkUrlCdn": "",
   "apkSize": 410607,
-  "apkSha256": "fdfbc7cb0ba347acc3c0938a73cafb9883c8850a8b4e4099e1c76a21cf6b77b6",
-  "changelog": "v1.18.2 闪卡默认只显示例句，新增逐句查看句意\n调整 · 闪卡背词默认改为「只显示例句」：翻开先只有例句，自己回想字义做背诵自测；原「意思 + 例句」模式完整保留，随时可切回\n新增 · 「只显示例句」下每条例句加「看这句意思」按钮：背完逐句单独展开核对，显示该字在此句中的意思与全句翻译，一句一开关互不影响，换词 / 换模式自动收起"
+  "apkSha256": "8cdd73d4e2d2af32b3ec405f68ef2b340f40179db0dc72d82b2014cbc6699e24",
+  "changelog": "v1.18.3 闪卡例句打乱、看意思一键跳转展开\n调整 · 闪卡「只显示例句」模式下例句顺序打乱：不再按义项顺序连续排列，同一义项多句也分散，避免靠固定位置猜义项\n调整 · 闪卡底部中间「看意思」按钮：点击后直接跳到「意思 + 例句」并展开显示全部意思，不再需要多点一次「展开」"
 }
