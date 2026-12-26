@@ -1,0 +1,81 @@
+==============================================================================
+浏览器实测  |  QA 严过关  |  CDP ws://127.0.0.1:9222/devtools/page/AD91C8C5B5437392DE95725123296C97
+目标: file:///workspace/背群英文言版.html
+==============================================================================
+
+[1] 加载成品并确认 React 挂载
+------------------------------------------------------------------------------
+  {"url":"file:///workspace/%E8%83%8C%E7%BE%A4%E8%8B%B1%E6%96%87%E8%A8%80%E7%89%88.html","rootChildren":1,"rootHtmlLen":6760,"title":"背群英·文言版","hasSpeechSynthesis":"object","hasUtterance":"function","theme":"light","tabCount":7,"tabLabels":["背诵","听读","词库","错词本","句式","出处","我的"],"bodyTextLen":499}
+  [PASS] #root 挂载成功  children=1 htmlLen=6760
+  [PASS] file:// 直接打开  file:///workspace/%E8%83%8C%E7%BE%A4%E8%8B%B1%E6%96%87%E8%A8%80%E7%89%88.html
+  [PASS] 页面标题  背群英·文言版
+  [PASS] TabBar 按钮数 = 7  7
+  [PASS] 7 个 Tab 文案与 PRD 一致  背诵/听读/词库/错词本/句式/出处/我的
+
+[2] 完整答题流程（Q1 选义项 → Q2 现代意思 → AnswerBox 解析区）
+------------------------------------------------------------------------------
+  题干例句卡首行: 《烛之武退秦师》 · 左丘明 · 先秦 / 例句 #2 / 
+  Q1 选项数 = 4
+  [PASS] Q1 四选一  4
+  Q1 作答后 Q2 出现 = true
+  [PASS] Q1 判定后滑入 Q2  q2Block=true
+  Q2 选项数 = 4
+  [PASS] Q2 四选一  4
+  Q2 作答后 AnswerBox 出现 = true
+  [PASS] 判定后展开解析区  answerBox=true
+  解析区: {"sections":["一、同义项例句（3 条，均带出处与全句翻译）","二、运用场景 / 判别提示","三、词类活用（flexUsage）","四、古今异义（ancientModern）","五、关联特殊句式（点击跳句式页）"],"exampleCards":3,"hasActions":true,"resultStrip":"本题得分 1/2 · Q1 错 · Q2 对 · 已收录错词本并回到第一复习档","gloss":" 正确义项：连词，表目的或结果，译「来、用来、以致」"}
+  [PASS] AnswerBox 五个区块  实际 5 个: 一、同义项例句（3 条，均带出处与全句翻译） | 二、运用场景 / 判别提示 | 三、词类活用（flexUsage） | 四、古今异义（ancientModern） | 五、关联特殊句式（点击跳句式页）
+  [PASS] 解析区展开该义项 ≥3 条例句  实际 3
+  [PASS] answerActions 按钮组存在
+  [PASS] 两问计分条显示  本题得分 1/2 · Q1 错 · Q2 对 · 已收录错词本并回到第一复习档
+
+[3] 深浅色切换
+------------------------------------------------------------------------------
+  data-theme: light → dark
+  [PASS] 深浅色切换生效  light→dark
+  已切回 light
+
+[4] 7 个 Tab 逐页渲染（点击 → 校验根容器 → 检查异常）
+------------------------------------------------------------------------------
+  背诵    → .learnPage      点击=true 渲染=true 可见文本长度=1218
+  [PASS] Tab[背诵] 渲染  sel=.learnPage ok=true len=1218
+  听读    → .listenPage     点击=true 渲染=true 可见文本长度=4653
+  [PASS] Tab[听读] 渲染  sel=.listenPage ok=true len=4653
+  词库    → .libraryPage    点击=true 渲染=true 可见文本长度=1525
+  [PASS] Tab[词库] 渲染  sel=.libraryPage ok=true len=1525
+  错词本   → .wrongPage      点击=true 渲染=true 可见文本长度=332
+  [PASS] Tab[错词本] 渲染  sel=.wrongPage ok=true len=332
+  句式    → .patternPage    点击=true 渲染=true 可见文本长度=6795
+  [PASS] Tab[句式] 渲染  sel=.patternPage ok=true len=6795
+  出处    → .sourcePage     点击=true 渲染=true 可见文本长度=4774
+  [PASS] Tab[出处] 渲染  sel=.sourcePage ok=true len=4774
+  我的    → .mePage         点击=true 渲染=true 可见文本长度=1065
+  [PASS] Tab[我的] 渲染  sel=.mePage ok=true len=1065
+  词库 → .libraryPage .wordCardItem = 16 个（渲染=true）
+  句式 → .patternPage .patternSection = 47 个（渲染=true）
+  出处 → .sourcePage .sourceGroup = 30 个（渲染=true）
+  我的 → .mePage .meStatGrid > * = 4 个（渲染=true）
+  [PASS] 词库/句式/出处/我的页均有实际内容  通过 4/4 页
+
+[5] JS 运行时错误收集（常规流程）
+------------------------------------------------------------------------------
+  错误条数 = 0
+  [PASS] 常规流程无 JS 运行时错误  共 0 条
+
+[6] TTS 降级实测：新文档加载前屏蔽 speechSynthesis
+------------------------------------------------------------------------------
+  {"speechSynthesis":"undefined","SpeechSynthesisUtterance":"undefined","rootChildren":1,"rootHtmlLen":6772,"tabCount":7}
+  [PASS] TTS 能力确已被屏蔽  {"speechSynthesis":"undefined","SpeechSynthesisUtterance":"undefined","rootChildren":1,"rootHtmlLen":6772,"tabCount":7}
+  [PASS] 无 TTS 时 React 仍正常挂载  children=1 htmlLen=6772
+  听读页切换=true（渲染=true）  播放按钮触发=clicked: 播放 disabled=false
+  [PASS] 无 TTS 时仍可点击播放并进入降级  clicked: 播放 disabled=false
+  降级提示文本命中 = 不支持语音合成|可视文本|朗读提示|不支持语音合成|可视文本
+  TTS 屏蔽阶段错误条数 = 0
+  [PASS] speechSynthesis 不存在时不抛错  共 0 条
+
+==============================================================================
+BROWSER_PASS: YES
+失败项（0）
+------------------------------------------------------------------------------
+  （无）
+==============================================================================
