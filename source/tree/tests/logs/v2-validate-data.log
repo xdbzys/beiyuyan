@@ -1,0 +1,60 @@
+========================================================================
+背群英·文言版 数据完整性全量校验  |  QA 严过关
+数据源 : /workspace/wenyan-recite/src/data/wordBank.js
+模式   : 正式数据（全量）
+========================================================================
+[C01] 规模与分布（全量计数，非抽样）
+  words                = 16 词（虚词 10 / 实词 6 / 其他 0）
+  senses               = 40 义项
+  examples（词库例句） = 124 条
+  syntaxPatterns       = 8 类，类别分布 = {"判断类":1,"被动类":1,"省略类":1,"倒装类":4,"固定结构类":1}
+  patterns.examples    = 25 条
+  合计带出处例句       = 149 条
+  chapters             = 5 章
+  sources              = 39 条
+  PRD §0 基线对照      : words 16(虚10/实6) / senses 40 / examples 124 / patterns 8(25例) / sources 39
+  → 与基线一致
+[C02] 每义项 >= 3 条例句：检查 40 个义项，最小例句数见失败明细
+[C03] 例句 7 字段非空：共检查 124 条例句 × 7 字段 = 868 个字段
+[C04] 原句含目标字：共检查 124 条例句
+[C05] flexUsage / ancientModern：检查 16 个词条 × 2 类字段
+[C06] relatedPatterns 悬空引用：句式 id 池 8 个
+[C07] chapters[].wordIds 悬空引用：词条 id 池 16 个
+[C08] 句式例句 >= 2 条且 4 字段：检查 8 类 / 25 条例句 × 4 字段 = 100 个字段
+[C09] 重复例句：全库 149 条 → 去重后 125 条；重复组 22 组，多余 24 条（同一义项内重复才判失败）
+[C10] 占位文本：正则 /(示例|TODO|待补充|占位文本|placeholder|lorem ipsum|待填写)/i，扫描例句 7 字段 / 活用与古今条目 / 句式字段
+[C11] id 唯一性：words / senses / syntaxPatterns / chapters 四组
+[C12] chapters / sources 基础字段：5 章 + 39 条
+[C13] 出处篇名交叉覆盖：不同出处 30 个，未见于 sources 文本 0 处（提示项，不判失败）
+------------------------------------------------------------------------
+失败明细（0 条）
+------------------------------------------------------------------------
+  （无）
+------------------------------------------------------------------------
+提示明细（22 条，仅为人工复核线索）
+------------------------------------------------------------------------
+    1. [C09] duplicate#1 → 原句出现 2 次（古之学者必有师…）：words[zhi]/senses[zhi-s1]/examples[0]@《师说》 | words[zhe]/senses[zhe-s1]/examples[0]@《师说》
+    2. [C09] duplicate#2 → 原句出现 2 次（此则岳阳楼之大观也…）：words[zhi]/senses[zhi-s1]/examples[2]@《岳阳楼记》 | syntaxPatterns[judgment]/examples[1]@《岳阳楼记》
+    3. [C09] duplicate#3 → 原句出现 2 次（爱其子择师而教之…）：words[zhi]/senses[zhi-s2]/examples[1]@《师说》 | words[qi]/senses[qi-s1]/examples[0]@《师说》
+    4. [C09] duplicate#4 → 原句出现 2 次（项王则受璧置之坐上…）：words[zhi]/senses[zhi-s2]/examples[2]@《鸿门宴》 | words[zuo]/senses[zuo-s2]/examples[1]@《鸿门宴》
+    5. [C09] duplicate#5 → 原句出现 2 次（臣之壮也犹不如人今老矣无能为也已…）：words[zhi]/senses[zhi-s3]/examples[0]@《烛之武退秦师》 | words[wei]/senses[wei-s1]/examples[0]@《烛之武退秦师》
+    6. [C09] duplicate#6 → 原句出现 2 次（行李之往来共其乏困君亦无所害…）：words[zhi]/senses[zhi-s3]/examples[1]@《烛之武退秦师》 | words[qi]/senses[qi-s1]/examples[1]@《烛之武退秦师》
+    7. [C09] duplicate#7 → 原句出现 2 次（圣人之所以为圣愚人之所以为愚其皆出于此乎…）：words[qi]/senses[qi-s2]/examples[0]@《师说》 | words[suo]/senses[suo-s2]/examples[1]@《师说》
+    8. [C09] duplicate#8 → 原句出现 2 次（青取之于蓝而青于蓝冰水为之而寒于水…）：words[er]/senses[er-s1]/examples[0]@《劝学》 | words[yu]/senses[yu-s2]/examples[0]@《劝学》
+    9. [C09] duplicate#9 → 原句出现 2 次（九月甲午晋侯秦伯围郑以其无礼于晋且贰于楚也…）：words[yi]/senses[yi-s1]/examples[0]@《烛之武退秦师》 | syntaxPatterns[adv-post]/examples[1]@《烛之武退秦师》
+   10. [C09] duplicate#10 → 原句出现 3 次（若舍郑以为东道主行李之往来共其乏困君亦无所害…）：words[yi]/senses[yi-s2]/examples[1]@《烛之武退秦师》 | words[wei]/senses[wei-s1]/examples[1]@《烛之武退秦师》 | words[suo]/senses[suo-s1]/examples[2]@《烛之武退秦师》
+   11. [C09] duplicate#11 → 原句出现 2 次（壬戌之秋七月既望苏子与客泛舟游于赤壁之下…）：words[yu]/senses[yu-s1]/examples[0]@《赤壁赋》 | syntaxPatterns[adv-post]/examples[0]@《赤壁赋》
+   12. [C09] duplicate#12 → 原句出现 2 次（不拘于时学于余…）：words[yu]/senses[yu-s3]/examples[0]@《师说》 | syntaxPatterns[passive]/examples[2]@《师说》
+   13. [C09] duplicate#13 → 原句出现 2 次（臣诚恐见欺于王而负赵故令人持璧归间至赵矣…）：words[yu]/senses[yu-s3]/examples[2]@《廉颇蔺相如列传》 | syntaxPatterns[passive]/examples[1]@《廉颇蔺相如列传》
+   14. [C09] duplicate#14 → 原句出现 2 次（见渔人乃大惊问所从来…）：words[nai]/senses[nai-s1]/examples[2]@《桃花源记》 | syntaxPatterns[ellipsis]/examples[0]@《桃花源记》
+   15. [C09] duplicate#15 → 原句出现 2 次（今君乃亡赵走燕燕畏赵其势必不敢留君而束君归赵矣…）：words[nai]/senses[nai-s2]/examples[2]@《廉颇蔺相如列传》 | words[zou]/senses[zou-s2]/examples[0]@《廉颇蔺相如列传》
+   16. [C09] duplicate#16 → 原句出现 2 次（如今人方为刀俎我为鱼肉…）：words[wei]/senses[wei-s1]/examples[2]@《鸿门宴》 | syntaxPatterns[judgment]/examples[2]@《鸿门宴》
+   17. [C09] duplicate#17 → 原句出现 2 次（不者若属皆且为所虏…）：words[wei]/senses[wei-s3]/examples[0]@《鸿门宴》 | syntaxPatterns[passive]/examples[0]@《鸿门宴》
+   18. [C09] duplicate#18 → 原句出现 3 次（师者所以传道受业解惑也…）：words[suo]/senses[suo-s2]/examples[0]@《师说》 | words[zhe]/senses[zhe-s2]/examples[0]@《师说》 | syntaxPatterns[judgment]/examples[0]@《师说》
+   19. [C09] duplicate#19 → 原句出现 2 次（客有吹洞箫者倚歌而和之…）：words[zhe]/senses[zhe-s3]/examples[0]@《赤壁赋》 | syntaxPatterns[attrib-post]/examples[0]@《赤壁赋》
+   20. [C09] duplicate#20 → 原句出现 2 次（石之铿然有声者所在皆是也而此独以钟名何哉…）：words[zhe]/senses[zhe-s3]/examples[1]@《石钟山记》 | syntaxPatterns[attrib-post]/examples[1]@《石钟山记》
+   21. [C09] duplicate#21 → 原句出现 2 次（填然鼓之兵刃既接弃甲曳兵而走…）：words[bing]/senses[bing-s1]/examples[1]@《寡人之于国也》 | words[zou]/senses[zou-s1]/examples[0]@《寡人之于国也》
+   22. [C09] duplicate#22 → 原句出现 2 次（顾吾念之强秦之所以不敢加兵于赵者徒以吾两人在也…）：words[bing]/senses[bing-s3]/examples[0]@《廉颇蔺相如列传》 | words[gu]/senses[gu-s2]/examples[2]@《廉颇蔺相如列传》
+------------------------------------------------------------------------
+DATA_PASS: YES
+------------------------------------------------------------------------
