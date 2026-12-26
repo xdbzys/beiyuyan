@@ -1,0 +1,566 @@
+/**
+ * 《背文雁》句式页（原扩展） / 我的页（含版本更新卡片）。
+ *
+ * 已删除听读页：本文件不再依赖 listen.jsx，句式页例句卡只做文本展示。
+ * 句式页承载 syntaxPatterns 8 类特殊句式知识，并与词条 relatedPatterns 双向跳转。
+ */
+import React, { useMemo, useState } from 'react';
+import {
+  DEFAULT_SETTINGS, appTip, buildReviewUnits, categoryCount, dailyTasks, masteryStats, polyphoneOf,
+  wordsInCategory, clearAllKeys, computeStreak, dateKey, patternUnit, syntaxPatterns, useApp, words
+} from './core.js';
+import {
+  ChipRow, ExampleCard, Icon, ProgressBar, Segmented, WordCard
+} from './ui.jsx';
+import {
+  APP_VERSION, APP_VERSION_CODE, PACKAGE_NAME, PRIVACY_URL,
+  RELEASE_NOTES, SITE_URL, WEB_APP_URL, openExternal
+} from './update.js';
+
+/* ------------------------------------------------------------------ *
+ * 句式页（原「扩展」Tab）：8 类特殊句式知识，分类筛选 + 双向跳转
+ * ------------------------------------------------------------------ */
+/**
+ * 固定结构按功能分组。收起时每组只露 2 条，展开时全出；
+ * total 始终是整组条数，不因收起而变，避免「34 条」与实际显示不符。
+ */
+function groupStructures(list, expanded) {
+  const groups = [];
+  (list || []).forEach(function (s) {
+    let g = groups.find(function (x) { return x.name === s.group; });
+    if (!g) { g = { name: s.group, list: [], total: 0 }; groups.push(g); }
+    g.list.push(s);
+    g.total += 1;
+  });
+  if (expanded) return groups;
+  return groups.map(function (g) { return { name: g.name, total: g.total, list: g.list.slice(0, 2) }; });
+}
+
+export function PatternPage() {
+  const app = useApp();
+  const [category, setCategory] = useState('全部');
+  const [sub, setSub] = useState(null);
+  const [localFocus, setLocalFocus] = useState(null);
+  const [openStructures, setOpenStructures] = useState(false);
+  const focusId = localFocus || app.nav.patternFocusId || null;
+
+  const categories = useMemo(function () {
+    return ['全部'].concat(Array.from(new Set(syntaxPatterns.map(function (p) { return p.category; }))));
+  }, []);
+
+  // 倒装句下再分四类：宾语前置 / 定语后置 / 状语后置 / 主谓倒装，一次只看一类
+  const drift = useMemo(function () {
+    return syntaxPatterns.filter(function (p) { return p.category === '倒装句'; });
+  }, []);
+  const activeSub = sub || (drift[0] ? drift[0].id : null);
+
+  const list = focusId
+    ? syntaxPatterns.filter(function (p) { return p.id === focusId; })
+    : (category === '全部'
+      ? syntaxPatterns
+      : category === '倒装句'
+        ? drift.filter(function (p) { return p.id === activeSub; })
+        : syntaxPatterns.filter(function (p) { return p.category === category; }));
+
+  function relatedWords(patternId) {
+    return words.filter(function (w) { return (w.relatedPatterns || []).indexOf(patternId) >= 0; });
+  }
+
+  return (
+    <section className="panel patternPage">
+      <div className="libraryHeader">
+        <h2>特殊句式</h2>
+        <span className="muted">{syntaxPatterns.length} 类 / {syntaxPatterns.reduce(function (n, p) { return n + (p.examples || []).length; }, 0)} 条例句 / {syntaxPatterns.reduce(function (n, p) { return n + (p.structures || []).length; }, 0)} 个固定结构</span>
+      </div>
+      <p className="muted">覆盖高考全部句式考点：判断句、被动句、省略句、四类倒装、疑问与反问句，以及 34 个固定结构的定式译法。每类给出标志词、判别规则、带出处与翻译的例句和考场提示，并与词条详情双向跳转。</p>
+
+      <ChipRow items={categories.map(function (c) { return { value: c, label: c }; })} value={category} onChange={function (v) { setCategory(v); setSub(null); setLocalFocus(null); app.setNav({ patternFocusId: null }); }} />
+
+      {category === '倒装句' && !focusId ? (
+        <div className="subFilter">
+          <span className="subFilterLabel">倒装类型</span>
+          <ChipRow
+            items={drift.map(function (p) { return { value: p.id, label: String(p.name).replace(/（[^）]*）/g, '') }; })}
+            value={activeSub}
+            onChange={function (v) { setSub(v); }}
+          />
+        </div>
+      ) : null}
+
+      {focusId ? (
+        <button className="smallBtn focusClear" onClick={function () { setLocalFocus(null); app.setNav({ patternFocusId: null }); }}><Icon name="close" size={13} /> 清除定位，显示全部句式</button>
+      ) : null}
+
+      {list.length ? list.map(function (p) {
+        const related = relatedWords(p.id);
+        return (
+          <article className="patternCard" key={p.id}>
+            <div className="patternHead">
+              <h3>{p.name}</h3>
+              <span className="freqTag">{p.category}</span>
+              <span className="muted">{(p.examples || []).length} 条例句</span>
+            </div>
+
+            <div className="patternSection">
+              <h4>定义</h4>
+              <p className="points">{p.definition}</p>
+            </div>
+
+            <div className="patternSection">
+              <h4>标志词</h4>
+              <div className="tagWrap">{(p.markers || []).map(function (m, i) { return <span className="freqTag" key={i}>{m}</span>; })}</div>
+            </div>
+
+            <div className="patternSection">
+              <h4>判别规则</h4>
+              <ol className="ruleList">{(p.rules || []).map(function (r, i) { return <li key={i}>{r}</li>; })}</ol>
+            </div>
+
+            <div className="patternSection">
+              <h4>带出处与翻译的例句</h4>
+              <div className="exampleList">
+                {(p.examples || []).map(function (ex, i) {
+                  const u = patternUnit(p, ex);
+                  return (
+                    <ExampleCard
+                      key={p.id + '#' + i}
+                      unit={u}
+                      example={ex}
+                      reveal
+                      badge={'例 ' + (i + 1)}
+                      onOpenSource={function (title) { app.openSource(title); }}
+                    />
+                  );
+                })}
+              </div>
+            </div>
+
+            {p.structures && p.structures.length ? (
+              <div className="patternSection structSection">
+                <h4>固定结构速查（{p.structures.length} 条）</h4>
+                <p className="structHint">按功能分组：认出格式就能定译法，格式里的「之 / 是」多为提宾标志，不译。</p>
+                {groupStructures(p.structures, openStructures).map(function (g) {
+                  return (
+                    <div className="structGroup" key={g.name}>
+                      <div className="structGroupHead">{g.name}<span>{g.total} 条</span></div>
+                      <ul className="structList">
+                        {g.list.map(function (s) {
+                          return (
+                            <li className="structItem" key={s.form}>
+                              <div className="structTop">
+                                <span className="structForm">{s.form}</span>
+                                <span className="structMeaning">{s.meaning}</span>
+                              </div>
+                              <p className="structEg">{s.example}<i>——{s.source}</i></p>
+                              <p className="structTr">{s.translation}</p>
+                            </li>
+                          );
+                        })}
+                      </ul>
+                    </div>
+                  );
+                })}
+                <button className="smallBtn structToggle" onClick={function () { setOpenStructures(!openStructures); }}>
+                  <Icon name={openStructures ? 'close' : 'arrow'} size={13} /> {openStructures ? '收起固定结构' : '展开全部 ' + p.structures.length + ' 条'}
+                </button>
+              </div>
+            ) : null}
+
+            <div className="patternSection examTips">
+              <h4><Icon name="flag" size={14} /> 考场提示</h4>
+              <p className="points">{p.examTips}</p>
+            </div>
+            {related.length ? (
+              <div className="patternSection">
+                <h4>反向跳转：关联词条（{related.length}）</h4>
+                <div className="tagWrap">
+                  {related.map(function (w) {
+                    return <button className="patternTag" key={w.id} onClick={function () { app.openDetail(w.id); }}>{w.char} · {w.category} <Icon name="arrow" size={13} /></button>;
+                  })}
+                </div>
+              </div>
+            ) : null}
+          </article>
+        );
+      }) : <div className="empty">该分类下暂无句式。</div>}
+    </section>
+  );
+}
+
+/* ------------------------------------------------------------------ *
+ * 我的页：进度 / 连续天数 / 设置 / 数据备份恢复 / 重置
+ * ------------------------------------------------------------------ */
+export function MePage() {
+  const app = useApp();
+  const [backupText, setBackupText] = useState('');
+  const [dismissed, setDismissed] = useState(false);
+  const [showReleaseNotes, setShowReleaseNotes] = useState(false);
+
+  // 版本更新控制器由 App 根组件提供：check 只查询，applyUpdate 需用户手动点击。
+  const update = app.update || {};
+  const apkInfo = update.apk || null;
+  const releaseDate = update.manifest && update.manifest.releaseDate
+    ? update.manifest.releaseDate : '2026-11-08';
+  const minSdk = apkInfo && apkInfo.minSdk ? apkInfo.minSdk : 21;
+  const androidLabel = minSdk >= 21 ? '5.0' : String(minSdk);
+  const apkSizeMb = apkInfo && apkInfo.apkSize
+    ? (Math.round(apkInfo.apkSize / 1048576 * 10) / 10).toFixed(1) : '—';
+
+  const shiStat = categoryCount('实词', app.words);
+  const xuStat = categoryCount('虚词', app.words);
+  const totalSenses = app.index.allSenses.length;
+  const masteredCount = Object.keys(app.mastered).filter(function (k) { return !!app.mastered[k]; }).length;
+  const practicedCount = Object.keys(app.progress).length;
+  const wrongCount = Array.isArray(app.wrongItems) ? app.wrongItems.length : 0;
+  const streak = computeStreak(app.studyLog);
+  const today = dateKey(Date.now());
+  const todayCount = (Array.isArray(app.studyLog) ? app.studyLog : []).filter(function (e) { return e.date === today; }).length;
+  const studiedDates = new Set((Array.isArray(app.studyLog) ? app.studyLog : []).map(function (e) { return e.date; }));
+
+  /** 掌握度只按「实词 / 虚词」两大板块统计（词内全部义译掌握才算该词掌握）。 */
+  const catStats = useMemo(function () {
+    return {
+      实词: masteryStats(wordsInCategory('实词', app.words), app.progress, app.mastered, app.index),
+      虚词: masteryStats(wordsInCategory('虚词', app.words), app.progress, app.mastered, app.index)
+    };
+  }, [app.words, app.progress, app.mastered, app.index]);
+
+  const calendarDays = useMemo(function () {
+    const out = [];
+    const base = new Date();
+    base.setHours(0, 0, 0, 0);
+    base.setTime(base.getTime() - 27 * 86400000);
+    for (let i = 0; i < 28; i += 1) {
+      const ts = base.getTime();
+      out.push({ ts: ts, key: dateKey(ts), day: new Date(ts).getDate(), today: dateKey(ts) === today });
+      base.setTime(base.getTime() + 86400000);
+    }
+    return out;
+  }, [today]);
+
+  function exportBackup() {
+    const payload = {
+      app: 'wenyan_recite',
+      version: 1,
+      exportedAt: Date.now(),
+      progress: app.progress,
+      settings: app.settings,
+      practiceMode: app.practiceMode,
+      studyLog: app.studyLog,
+      studyWordsLog: app.studyWordsLog,
+      wrongItems: app.wrongItems,
+      mastered: app.mastered,
+      srs: app.srs
+    };
+    setBackupText(JSON.stringify(payload, null, 2));
+    appTip('已生成纯文本 JSON 备份，可复制到别处保存', '数据备份');
+  }
+
+  function restoreBackup() {
+    try {
+      const data = JSON.parse(backupText);
+      if (!data || data.app !== 'wenyan_recite') {
+        appTip('备份内容不是本应用的 JSON，未执行恢复', '数据恢复');
+        return;
+      }
+      if (data.progress && typeof data.progress === 'object') app.setProgress(data.progress);
+      if (data.settings && typeof data.settings === 'object') app.setSettings(Object.assign({}, DEFAULT_SETTINGS, data.settings));
+      if (typeof data.practiceMode === 'string') app.setPracticeMode(data.practiceMode);
+      if (Array.isArray(data.studyLog)) app.setStudyLog(data.studyLog);
+      if (Array.isArray(data.studyWordsLog)) app.setStudyWordsLog(data.studyWordsLog);
+      if (Array.isArray(data.wrongItems)) app.setWrongItems(data.wrongItems);
+      if (data.mastered && typeof data.mastered === 'object') app.setMastered(data.mastered);
+      if (data.srs && typeof data.srs === 'object') app.setSrs(data.srs);
+      appTip('备份已恢复，设置与进度已更新', '数据恢复');
+    } catch (e) {
+      appTip('JSON 解析失败，请检查备份文本是否完整', '数据恢复');
+    }
+  }
+
+  function resetAll() {
+    app.askConfirm('重置全部数据', '将清空进度、错词本与设置，恢复到首次安装状态。此操作不可撤销。', function () {
+      clearAllKeys();
+      app.setProgress({});
+      app.setSettings(Object.assign({}, DEFAULT_SETTINGS));
+      app.setPracticeMode('context-sense');
+      app.setStudyLog([]);
+      app.setStudyWordsLog([]);
+      app.setWrongItems([]);
+      app.setMastered({});
+      app.setSrs({});
+      app.setNav({ detailWordId: null, patternFocusId: null, sourceFocus: null, reviewUnits: null, libraryChapterId: null });
+      appTip('全部数据已重置', '数据重置');
+    });
+  }
+
+  return (
+    <section className="panel mePage">
+      <div className="meHeader">
+        <div className="meAvatar">雁</div>
+        <div className="meInfo">
+          <h2>背文雁</h2>
+          <div className="meStats">
+            <span className="streakBadge">连续 {streak} 天</span>
+            <span>今日 {todayCount} 题</span>
+          </div>
+        </div>
+      </div>
+
+      <ProgressBar
+        current={catStats.实词.done}
+        total={catStats.实词.total}
+        label="实词掌握"
+        extra={'练过 ' + catStats.实词.touched + ' 词 · 词内义译全对才算掌握'}
+      />
+      <ProgressBar
+        current={catStats.虚词.done}
+        total={catStats.虚词.total}
+        label="虚词掌握"
+        extra={'练过 ' + catStats.虚词.touched + ' 词'}
+      />
+
+      {/* 每日任务 · 温习
+          原型取自背群英「温习入口」：错词本专项温习 + 最近练习词条 WordCard 复用（点进词条详情温习）。
+          结合语文优化：温习「做过的题」按「例句 + 义项」复用背诵流程重做（先判成分再定义译），
+          配合艾宾浩斯到期排期；错题汇编为「错词本」可在背诵页与实词 / 虚词并列选择。 */}
+      <div className="settingsGroup dailyTaskGroup">
+        <h3>每日任务 · 温习</h3>
+        {(() => {
+          const tasks = dailyTasks(app.studyLog, app.srs, app.index, Date.now(), !!app.settings.srsOn);
+          // 最近练习过的词条（按倒序去重），供 WordCard 复用进详情温习
+          const recentUnits = buildReviewUnits(app.studyLog, app.index, 8);
+          const seen = new Set();
+          const recentWords = [];
+          recentUnits.forEach(function (u) {
+            if (!u || seen.has(u.wordId)) return;
+            seen.add(u.wordId);
+            const w = app.index.wordById[u.wordId];
+            if (w) recentWords.push(w);
+          });
+          return (
+            <React.Fragment>
+              <ProgressBar
+                current={tasks.todayDone}
+                total={Math.max(tasks.total, 1)}
+                label="今日进度"
+                extra={tasks.dueReview > 0 ? tasks.dueReview + ' 句到期温习' : (tasks.newLearn > 0 ? '推荐学 ' + tasks.newLearn + ' 个新词' : '今日已完成')}
+              />
+              {tasks.dueReview > 0 ? (
+                <p className="listenTip">艾宾浩斯记忆法已开启：有 {tasks.dueReview} 句到期需要温习，优先温习到期内容。</p>
+              ) : (
+                <p className="listenTip">暂无到期温习内容，可以背新词或温习做过的题。{app.settings.srsOn ? '' : '开启艾宾浩斯记忆法后，每日任务会自动安排温习。'}</p>
+              )}
+              <div className="dailyTaskActions">
+                <button className="navBtn" onClick={function () {
+                  const units = buildReviewUnits(app.studyLog, app.index);
+                  if (!units.length) { appTip('尚未作答，请先完成若干题后再来温习', '温习'); return; }
+                  app.startReview(units);
+                }}><Icon name="refresh" size={14} /> 温习做过的题</button>
+                <button className="navBtn" onClick={function () {
+                  app.setNav({ learnCategory: '错词' });
+                  app.setTab('learn');
+                }}><Icon name="flag" size={14} /> 错词本 · 专项温习</button>
+                <button className="navBtn" onClick={function () { app.setTab('learn'); }}><Icon name="learn" size={14} /> 背诵新词</button>
+              </div>
+              {recentWords.length ? (
+                <div className="reviewRecentWords">
+                  <p className="listenTip">最近练习词条 · 点开进详情温习（用法选项 / 成分 / 义译 / 掌握程度）：</p>
+                  <div className="list">
+                    {recentWords.slice(0, 3).map(function (w) {
+                      return <WordCard key={w.id} word={w} onClick={function () { app.openDetail(w.id); }} />;
+                    })}
+                  </div>
+                </div>
+              ) : <p className="listenTip">还没有练习记录，去背几题后，这里会列出最近练过的词条供温习。</p>}
+            </React.Fragment>
+          );
+        })()}
+      </div>
+
+      <div className="todayProgress">
+        <h3>学习概览（以高考为目标）</h3>
+        <p className="muted">本库共 {app.words.length} 个文言词（高考必考实词 {shiStat.staple} + 必考虚词 {xuStat.staple}，另收 {shiStat.extra + xuStat.extra} 个高频补充），{totalSenses} 个义译、{app.index.allUnits.length} 条例句、{syntaxPatterns.length} 类特殊句式。掌握按「词」统计：一个词的全部义译都掌握才算这个词掌握。</p>
+        <p className="muted">自动掌握：某个义译的全部例句都答对过（答错会撤掉该句标记）；也可以在任何词条或答题解析里手动标记。</p>
+        <p className="muted">已标注 {words.filter(function (w) { return polyphoneOf(w.char); }).length} 个高考多音字（一音一义）、{words.filter(function (w) { return w.ancientModern && w.ancientModern.has; }).length} 个古今异义字、{words.filter(function (w) { return w.flexUsage && w.flexUsage.has; }).length} 个词类活用字。</p>
+        <div className="meStatGrid">
+          <div><b>{catStats.实词.done + catStats.虚词.done}</b><span>已掌握词</span></div>
+          <div><b>{catStats.实词.touched + catStats.虚词.touched}</b><span>练过词</span></div>
+          <div><b>{wrongCount}</b><span>错题</span></div>
+          <div><b>{streak}</b><span>连续天数</span></div>
+        </div>
+      </div>
+
+      <div className="calendarSection">
+        <h3>最近 28 天打卡</h3>
+        <div className="calendarGrid">
+          {calendarDays.map(function (d) {
+            return <div key={d.key} className={'calDay' + (studiedDates.has(d.key) ? ' calStudied' : '') + (d.today ? ' calToday' : '')}>{d.day}</div>;
+          })}
+        </div>
+      </div>
+
+      <h3 className="sectionTitle">设置</h3>
+      <p className="listenTip">
+        常用开关（自动下一题、自动标记掌握、隐藏已掌握、难度、作答方式、音量键翻题）做成两列彩色磁贴排在「背诵」页上，带图标和当前状态、点整块就切换，开与关用颜色区分，题目和选项打开就能看到；例句范围、出题顺序、记忆法、间隔滚轮、答题音效，以及「答后展开词条全文」等低频项收在背诵页的「更多设置」里。这里不再重复一份，只留全 App 通用的显示设置。
+      </p>
+      <div className="settingsGroup">
+        <label>主题配色
+          <Segmented
+            options={[
+              { value: 'light', label: '浅色' },
+              { value: 'dark', label: '深色' },
+              { value: 'eye', label: '护眼' }
+            ]}
+            value={app.settings.theme === 'eye' ? 'eye' : (app.settings.theme === 'dark' ? 'dark' : 'light')}
+            onChange={function (v) { app.setSettings({ theme: v }); }}
+          />
+        </label>
+        <p className="listenTip">护眼模式用豆沙绿底 + 墨绿主色，降低白底刺眼和蓝光刺激，夜间长时间背诵也不发白。</p>
+        <div className="settingsSwitchRow">
+          <span>打开软件时提示新版本</span>
+          <button className={'quickToggleBtn' + (app.settings.splashUpdate !== false ? ' active' : '')} onClick={function () { app.setSettings({ splashUpdate: app.settings.splashUpdate === false }); }}>{app.settings.splashUpdate !== false ? '开' : '关'}</button>
+        </div>
+        {Number(app.settings.skipUpdateCode) > 0 ? (
+          <div className="settingsSwitchRow">
+            <span>已跳过版本 {app.settings.skipUpdateCode}</span>
+            <button className="quickToggleBtn" onClick={function () { app.setSettings({ skipUpdateCode: 0 }); }}>恢复提示</button>
+          </div>
+        ) : null}
+      </div>
+
+      <div className="settingsGroup">
+        <h3>数据备份 / 恢复（纯文本 JSON，本地操作）</h3>
+        <p className="listenTip">进度、错词本、设置与学习记录会自动双份保存，并生成全量快照：软件版另存到 App 私有文件，网页版另存到浏览器本地库。升级或清理存储后打开会自动恢复，通常不需要手动导出；跨设备迁移时请使用下方文本备份。</p>
+        <div className="importActions">
+          <button className="navBtn" onClick={exportBackup}>导出为文本</button>
+          <button className="navBtn" onClick={restoreBackup}>从文本恢复</button>
+        </div>
+        <textarea value={backupText} onChange={function (e) { setBackupText(e.target.value); }} placeholder="点击「导出为文本」生成备份；或把备份 JSON 粘贴到这里再点「从文本恢复」。" />
+      </div>
+
+      <div className="settingsGroup updateGroup">
+        <h3>版本更新</h3>
+        <div className="updateVersionRow">
+          <span className="versionBadge">v{APP_VERSION}</span>
+          <span className="versionBadge">versionCode {APP_VERSION_CODE}</span>
+          <span className="versionBadge">{PACKAGE_NAME}</span>
+        </div>
+        <p className="updateMetaLine">发布日期 {releaseDate} · 最低 Android {androidLabel}+ · 检查只查询版本清单，不会自动更新</p>
+        <div className="updateActions">
+          <button
+            className="primary"
+            disabled={!!update.checking}
+            onClick={function () {
+              setDismissed(false);
+              if (update.check) update.check(false);
+            }}
+          >
+            <Icon name="refresh" size={15} /> {update.checking ? '检查中…' : '检查更新'}
+          </button>
+          <button className="navBtn" onClick={function () { setShowReleaseNotes(!showReleaseNotes); }}>
+            {showReleaseNotes ? '收起更新日志' : '更新日志'}
+          </button>
+        </div>
+
+        {showReleaseNotes ? (
+          <div className="releaseNotes">
+            <p className="releaseNotesHint">只记录功能变化，方便查看每个版本改了什么。</p>
+            {RELEASE_NOTES.map(function (rel) {
+              return (
+                <div className="releaseItem" key={rel.version}>
+                  <h4>{rel.version}</h4>
+                  {rel.items.map(function (line, i) {
+                    return <div className="releaseLine" key={i}>{line}</div>;
+                  })}
+                </div>
+              );
+            })}
+          </div>
+        ) : null}
+
+        <div className={'updateCard' + (update.status === 'available' ? ' updateCardNew' : '')}>
+          <div className="updateCardHead">
+            <span className="ic"><Icon name="info" size={16} /></span>
+            {update.status === 'available' ? '有可用更新' : (update.message || '尚未检查更新')}
+          </div>
+          {apkInfo && apkInfo.hasUpdate && !dismissed ? (
+            <div className="updateCardBody">
+              <p className="updateNewVersion">发现新版本 v{apkInfo.version}</p>
+              <div className="updateLog">
+                {String(apkInfo.changelog || '')
+                  .split('\n')
+                  .filter(function (line) { return line.trim().length > 0; })
+                  .map(function (line, i) {
+                    return <div className="updateLogLine" key={i}>{line}</div>;
+                  })}
+              </div>
+              <p className="updateMeta">新包约 {apkSizeMb} MB · Android {androidLabel}+</p>
+              <div className="updateBtns">
+                <button
+                  className="primary"
+                  disabled={!!update.applying || update.downloadStatus === 'downloading'}
+                  onClick={function () { if (update.applyUpdate) update.applyUpdate(); }}
+                >
+                  {update.downloadStatus === 'downloading'
+                    ? '下载中 ' + (update.downloadProgress || 0) + '%'
+                    : (update.inAppSupported ? '下载并更新' : (update.applying ? '更新中…' : '立即更新'))}
+                </button>
+                <button className="navBtn" onClick={function () { setDismissed(true); }}>暂不更新</button>
+              </div>
+              {update.downloadStatus === 'downloading' ? (
+                <div className="apkProgress" role="progressbar" aria-valuenow={update.downloadProgress || 0}>
+                  <div className="apkProgressFill" style={{ width: (update.downloadProgress || 0) + '%' }} />
+                  <span className="apkProgressText">{update.downloadProgress || 0}%</span>
+                </div>
+              ) : null}
+              {update.downloadStatus === 'installing' ? (
+                <p className="listenTip">已下载完成，正在打开安装界面…</p>
+              ) : null}
+              {update.downloadStatus === 'error' ? (
+                <p className="listenTip">
+                  软件内下载失败，可<button className="linkBtn" onClick={function () { if (update.goDownload) update.goDownload(); }}>前往下载页</button>手动获取。
+                </p>
+              ) : null}
+              {update.applyResult === 'download' ? (
+                <p className="listenTip">已打开下载页，请在浏览器里完成下载与安装。</p>
+              ) : null}
+              <p className="listenTip">
+                安卓版点「下载并更新」会在软件内直接下载安装包，下载完自动跳到安装界面，点一次「安装」即可，不用再开浏览器。网页版直接换成新页面。进度、错词本与设置会自动保留。
+              </p>
+            </div>
+          ) : null}
+        </div>
+        <p className="listenTip">
+          检查与更新都需要联网；失败时不会影响背诵、词库、错词本和学习进度，这些离线照常使用。
+        </p>
+      </div>
+
+      <div className="settingsGroup siteEntryGroup">
+        <h3>官网与网页版</h3>
+        <p className="listenTip">官网可查更新日志、下载安装包；网页版无需安装，打开即可背诵。</p>
+        <div className="updateActions siteEntryActions">
+          <button className="navBtn" onClick={function () { openExternal(SITE_URL); }}>
+            <Icon name="globe" size={15} /> 打开官网
+          </button>
+          <button className="navBtn" onClick={function () { openExternal(WEB_APP_URL); }}>
+            <Icon name="link" size={15} /> 打开网页版
+          </button>
+        </div>
+        <p className="listenTip">
+          还可查看<button className="linkBtn" onClick={function () { openExternal(PRIVACY_URL); }}>隐私说明</button>；网址固定，不随版本变化。
+        </p>
+      </div>
+
+      <div className="settingsGroup resetSection">
+        <h3>数据重置</h3>
+        <button className="dangerGhost fullWidth" onClick={resetAll}><Icon name="trash" size={14} /> 清空全部本地数据</button>
+      </div>
+
+      <div className="settingsInfo">
+        <p>v{APP_VERSION} · 背文雁 · 纯前端单文件，核心功能完全离线；检查更新仅访问本站版本清单。</p>
+        <p>版本说明：本版内置 {app.words.length} 词 / {totalSenses} 义项 / {app.index.allUnits.length} 条例句 / {syntaxPatterns.length} 类句式 / {app.texts.length} 篇课内文言文 / {app.sources.length} 条来源；例句可按「课内 / 高考真题 / 课外」分范围练习。</p>
+        <p>包名 {PACKAGE_NAME} · 权限仅 INTERNET · 改包名不迁移旧进度，请用「数据备份 / 恢复」自行迁移。</p>
+      </div>
+    </section>
+  );
+}
