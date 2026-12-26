@@ -1,0 +1,23 @@
+{
+  "name": "wenyan-recite",
+  "version": "1.18.5",
+  "private": true,
+  "type": "module",
+  "description": "背文雁 —— 高中文言文实词虚词语境背诵软件（纯前端单文件）",
+  "scripts": {
+    "dev": "vite --host 0.0.0.0",
+    "build": "vite build",
+    "preview": "vite preview --host 0.0.0.0",
+    "manifests": "node scripts/gen-manifests.mjs"
+  },
+  "dependencies": {
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-react": "^4.3.4",
+    "puppeteer-core": "^25.16.0",
+    "vite": "^6.0.0",
+    "vite-plugin-singlefile": "^2.2.0"
+  }
+}
