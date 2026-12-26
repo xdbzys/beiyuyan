@@ -1,0 +1,86 @@
+==============================================================================
+v2 增量修复 浏览器回归  |  QA 严过关  |  CDP ws://127.0.0.1:9222/devtools/page/6BE5658C7A7A1604F53A437B8019152C
+目标: file:///workspace/背群英文言版.html
+==============================================================================
+
+[1] 加载成品 / React 挂载 / 7 Tab 渲染
+------------------------------------------------------------------------------
+  {"url":"file:///workspace/%E8%83%8C%E7%BE%A4%E8%8B%B1%E6%96%87%E8%A8%80%E7%89%88.html","rootChildren":1,"rootHtmlLen":6772,"title":"背群英·文言版","theme":"light","tabCount":7,"tabLabels":["背诵","听读","词库","错词本","句式","出处","我的"]}
+  [PASS] React 挂载成功  children=1 htmlLen=6772
+  [PASS] file:// 直接打开  file:///workspace/%E8%83%8C%E7%BE%A4%E8%8B%B1%E6%96%87%E8%A8%80%E7%89%88.html
+  [PASS] 页面标题  背群英·文言版
+  [PASS] TabBar 按钮数 = 7  7
+  [PASS] 7 个 Tab 文案与 PRD 一致  背诵/听读/词库/错词本/句式/出处/我的
+
+[2] #5 固定底栏不遮挡滚动末行 —— 数值 + 对照实验 + 截图
+------------------------------------------------------------------------------
+  390×640 / 修复态(滚动到底): {"vw":390,"vh":640,"scrollTop":492,"maxScrollTop":492,"appPaddingBottom":"122px","tabbarTop":571,"tabbarBottom":630,"tabbarH":59,"optionCount":4,"lastOptionTop":378,"lastOptionBottom":445,"lastOptionText":"D 语气助词，用于判断句主语后表提顿，或句中表停顿；「……者，……也」","lastOptionGap":126,"navBottom":518,"navGap":53}
+    → 最后选项 bottom=445  底栏 top=571  富余=126px   navButtons.bottom=518  富余=53px   padding-bottom=122px
+  [PASS] 390×640 Q1 四选一  4
+  [PASS] 390×640 页面确实发生滚动（测量有效）  maxScrollTop=492
+  [PASS] 390×640 .app padding-bottom 计算值 = 122px  122px
+  [PASS] 390×640 最后一个 Q1 选项不被底栏遮挡  bottom=445 <= tabbar.top=571（富余 126px）
+  [PASS] 390×640 页面末行 navButtons 不被底栏遮挡  bottom=518 <= tabbar.top=571（富余 53px）
+  390×640 / 对照(注入 padding-bottom:0): {"vw":390,"vh":640,"scrollTop":370,"maxScrollTop":370,"appPaddingBottom":"0px","tabbarTop":571,"tabbarBottom":630,"tabbarH":59,"optionCount":4,"lastOptionTop":500,"lastOptionBottom":567,"lastOptionText":"D 语气助词，用于判断句主语后表提顿，或句中表停顿；「……者，……也」","lastOptionGap":4,"navBottom":640,"navGap":-69}
+    → 注入后 padding-bottom=0px；最后选项 bottom=567 底栏 top=571 富余=4px（修复态为 126px）；navButtons.bottom=640 超出底栏 69px
+  [PASS] 390×640 对照实验有效：去掉 padding 后确实出现遮挡  lastOption.bottom=567 / nav.bottom=640 vs tabbar.top=571
+  390×640 / 移除对照后(恢复修复态): {"vw":390,"vh":640,"scrollTop":492,"maxScrollTop":492,"appPaddingBottom":"122px","tabbarTop":571,"tabbarBottom":630,"tabbarH":59,"optionCount":4,"lastOptionTop":378,"lastOptionBottom":445,"lastOptionText":"D 语气助词，用于判断句主语后表提顿，或句中表停顿；「……者，……也」","lastOptionGap":126,"navBottom":518,"navGap":53}
+  [PASS] 390×640 移除对照后恢复不遮挡  padding=122px lastOption.bottom=445 nav.bottom=518 tabbar.top=571
+  截图证据: /workspace/wenyan-recite/tests/shot-v2-bottom.png (63909 bytes)
+  --- 第二种视口复测 ---
+  390×844 / 修复态(滚动到底): {"vw":390,"vh":844,"scrollTop":288,"maxScrollTop":288,"appPaddingBottom":"122px","tabbarTop":775,"tabbarBottom":834,"tabbarH":59,"optionCount":4,"lastOptionTop":582,"lastOptionBottom":649,"lastOptionText":"D 语气助词，用于判断句主语后表提顿，或句中表停顿；「……者，……也」","lastOptionGap":126,"navBottom":722,"navGap":53}
+    → 最后选项 bottom=649  底栏 top=775  富余=126px   navButtons.bottom=722  富余=53px   padding-bottom=122px
+  [PASS] 390×844 Q1 四选一  4
+  [PASS] 390×844 页面确实发生滚动（测量有效）  maxScrollTop=288
+  [PASS] 390×844 .app padding-bottom 计算值 = 122px  122px
+  [PASS] 390×844 最后一个 Q1 选项不被底栏遮挡  bottom=649 <= tabbar.top=775（富余 126px）
+  [PASS] 390×844 页面末行 navButtons 不被底栏遮挡  bottom=722 <= tabbar.top=775（富余 53px）
+
+[3] 完整答题流程（Q1 判义项 → Q2 现代意思 → AnswerBox 解析区）
+------------------------------------------------------------------------------
+  题干例句卡首行: 《烛之武退秦师》 · 左丘明 · 先秦 / 例句 #2 / 
+  [PASS] Q1 四选一  4
+  [PASS] Q1 作答后 Q2 出现  q2Block=true
+  [PASS] Q2 四选一  4
+  [PASS] Q2 作答后 AnswerBox 出现  answerBox=true
+  解析区: {"sections":["一、同义项例句（3 条，均带出处与全句翻译）","二、运用场景 / 判别提示","三、词类活用（flexUsage）","四、古今异义（ancientModern）","五、关联特殊句式（点击跳句式页）"],"exampleCards":3,"hasActions":true,"resultStrip":"本题得分 1/2 · Q1 错 · Q2 对 · 已收录错词本并回到第一复习档"}
+  [PASS] AnswerBox 五个区块  5
+  [PASS] 解析区含 ≥3 条例句  3
+  [PASS] answerActions 按钮组存在
+
+[4] 深浅色切换
+------------------------------------------------------------------------------
+  data-theme: light → dark
+  [PASS] 深浅色切换生效  light→dark
+
+[5] 7 个 Tab 逐页渲染 / 句式·出处·我的页 / 出处页来源清单
+------------------------------------------------------------------------------
+  背诵    → .learnPage      点击=true 渲染=true 文本长度=1304
+  [PASS] Tab[背诵] 渲染  len=1304
+  听读    → .listenPage     点击=true 渲染=true 文本长度=4653
+  [PASS] Tab[听读] 渲染  len=4653
+  词库    → .libraryPage    点击=true 渲染=true 文本长度=1525
+  [PASS] Tab[词库] 渲染  len=1525
+  错词本   → .wrongPage      点击=true 渲染=true 文本长度=328
+  [PASS] Tab[错词本] 渲染  len=328
+  句式    → .patternPage    点击=true 渲染=true 文本长度=6795
+  [PASS] Tab[句式] 渲染  len=6795
+  出处    → .sourcePage     点击=true 渲染=true 文本长度=5120
+  [PASS] Tab[出处] 渲染  len=5120
+  我的    → .mePage         点击=true 渲染=true 文本长度=1150
+  [PASS] Tab[我的] 渲染  len=1150
+  出处页: {"sourceItems":39,"sourceGroups":30,"header":"39 条来源 · 30 个篇目","sectionTitles":["按篇目聚合（本库全部例句）","语料来源与参考链接（39 条）"],"hasYangzhou":true,"yangzhouSnippet":" 本库 1 条例句 展开 《扬州慢》  姜夔 · 南宋  本库 1 条例句 展开 语料来源与参考链接（39 "}
+  [PASS] 出处页列出 39 条来源  39
+  [PASS] 出处页页头显示 39 条来源  39 条来源 · 30 个篇目
+  [PASS] 出处页包含《扬州慢》   本库 1 条例句 展开 《扬州慢》  姜夔 · 南宋  本库 1 条例句 展开 语料来源与参考链接（39 
+
+[6] JS 运行时错误（全程收集）
+------------------------------------------------------------------------------
+  错误条数 = 0
+  [PASS] 0 个 JS 运行时错误  共 0 条
+
+==============================================================================
+V2_BROWSER_PASS: YES   失败项数=0
+------------------------------------------------------------------------------
+  （无）
+==============================================================================
