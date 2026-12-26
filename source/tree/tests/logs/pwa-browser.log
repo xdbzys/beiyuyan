@@ -1,0 +1,99 @@
+==============================================================================
+PWA 与可访问性回归 · 浏览器实测  |  QA 严过关  |  CDP http://127.0.0.1:9222
+APP_URL = http://localhost:4173/site/app/
+FILE_URL = file:///workspace/背群英文言版.html
+==============================================================================
+
+[C1] 在线加载部署版 http://localhost:4173/site/app/
+------------------------------------------------------------------------------
+  {"href":"http://localhost:4173/site/app/","protocol":"http:","readyState":"complete","title":"背群英·文言版","rootChildren":1,"rootHtmlLen":6769,"tabCount":7,"tabLabels":["背诵","听读","词库","错词本","句式","出处","我的"],"q1Options":4,"stem":"《烛之武退秦师》 · 左丘明 · 先秦 / 例句 #1"}
+  [PASS] C1 React 挂载成功  children=1 htmlLen=6769
+  [PASS] C1 页面标题  背群英·文言版
+  [PASS] C1 7 个 Tab 渲染  tabCount=7
+  [PASS] C1 7 Tab 文案正确  背诵/听读/词库/错词本/句式/出处/我的
+
+[C2] Service Worker 注册与 Cache Storage 预缓存
+------------------------------------------------------------------------------
+  SW 状态: {"supported":true,"scope":"http://localhost:4173/site/app/","activeState":"activated","controller":"http://localhost:4173/site/app/sw.js","reg":{"scope":"http://localhost:4173/site/app/","active":"activated"}}
+  [PASS] C2 Service Worker 注册成功  scope=http://localhost:4173/site/app/ active=activated
+  navigator.serviceWorker.controller = http://localhost:4173/site/app/sw.js
+  [PASS] C2 controller 接管或注册成功（满足其一）  controller=http://localhost:4173/site/app/sw.js
+  caches.keys() = ["wenyan-recite-pwa-v1"]
+  [wenyan-recite-pwa-v1] 共 6 项:
+    http://localhost:4173/site/app/
+    http://localhost:4173/site/app/index.html
+    http://localhost:4173/site/app/manifest.webmanifest
+    http://localhost:4173/site/app/icon-192.png
+    http://localhost:4173/site/app/icon-512.png
+    http://localhost:4173/site/app/icon.svg
+  [PASS] C2 Cache Storage 含 index.html  缓存 URL 总数=6
+
+[C3] 部署版完整答题流程
+------------------------------------------------------------------------------
+
+  [C3] 答题流程：例句题干 → Q1 判义项 → Q2 现代意思 → AnswerBox
+    题干例句: 《烛之武退秦师》 · 左丘明 · 先秦 / 例句 #1
+  [PASS] C3 Q1 判义项四选一  options=4
+  [PASS] C3 Q1 作答后 Q2 出现  q2Block=true
+  [PASS] C3 Q2 现代意思四选一  options=4
+  [PASS] C3 Q2 作答后 AnswerBox 解析区出现  answerBox=true
+    解析区小节: 一、同义项例句（3 条，均带出处与全句翻译） / 二、运用场景 / 判别提示 / 三、词类活用（flexUsage） / 四、古今异义（ancientModern） / 五、关联特殊句式（点击跳句式页）
+    解析区例句卡片数 = 3
+  [PASS] C3 AnswerBox 解析区含 ≥3 条例句  exampleCards=3
+  C1–C3 在线阶段 JS 运行时错误数 = 0   网络类 error 日志数 = 0（不计入 JS 错误）
+  [PASS] C1–C3 在线阶段 0 个 JS 运行时错误  jsErrors=0
+
+[C4] 断网重载（DevTools offline + ignoreCache:true，排除 HTTP 缓存假阳性）
+------------------------------------------------------------------------------
+  navigator.onLine = false（期望 false）
+  [PASS] C4 浏览器确实处于离线状态  onLine=false
+  离线重载方式: Page.reload({ignoreCache:true}) —— 强制跳过浏览器 HTTP 缓存
+  离线重载后: {"href":"http://localhost:4173/site/app/","protocol":"http:","readyState":"complete","title":"背群英·文言版","rootChildren":1,"rootHtmlLen":6803,"tabCount":7,"tabLabels":["背诵","听读","词库","错词本","句式","出处","我的"],"q1Options":4,"stem":"《烛之武退秦师》 · 左丘明 · 先秦 / 例句 #1"}
+  离线重载期间 Network.responseReceived = 7 条:
+    {"type":"Image","url":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAABNEAAABkBAMAAABayruYAAAAJFBMVEUAAADa2tr/////9/e6urpTU1O5ubn39/f/","status":200,"fromServiceWorker":false,"encodedDataLength":0}
+    {"type":"Image","url":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAACY4AAADCCAMAAADT9DSoAAAANlBMVEUAAADa2tr/////9/e5ubn39/dTU1P29vbv","status":200,"fromServiceWorker":false,"encodedDataLength":0}
+    {"type":"Image","url":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEgAAABIAQMAAABvIyEEAAAABlBMVEUAAABTU1OoaSf/AAAAAXRSTlMAQObYZgAA","status":200,"fromServiceWorker":false,"encodedDataLength":0}
+    {"type":"Document","url":"http://localhost:4173/site/app/","status":200,"fromServiceWorker":true,"encodedDataLength":0}
+    {"type":"Manifest","url":"http://localhost:4173/site/app/manifest.webmanifest","status":200,"fromServiceWorker":true,"encodedDataLength":0}
+    {"type":"Other","url":"http://localhost:4173/site/app/icon.svg","status":200,"fromServiceWorker":true,"encodedDataLength":0}
+    {"type":"Other","url":"http://localhost:4173/site/app/icon.svg","status":200,"fromServiceWorker":true,"encodedDataLength":0}
+  Network.loadingFailed = ["net::ERR_INTERNET_DISCONNECTED"]（ERR_INTERNET_DISCONNECTED 佐证网络确已断，非硬断言）
+  [PASS] C4 离线重载的 Document 响应来自 Service Worker 缓存（fromServiceWorker=true）  document 响应=1 条, 全部来自 SW=true
+  [PASS] C4 断网重载后 React 仍挂载（页面从 SW 缓存加载）  children=1 htmlLen=6803
+  [PASS] C4 断网重载后 7 Tab 仍渲染  tabCount=7
+  [PASS] C4 断网重载后背诵题干/解析区仍可见  hasContent=true
+  [PASS] C4 断网重载后标题正确  背群英·文言版
+  C4 离线重载阶段 JS 运行时错误数 = 0   网络类 error 日志数 = 0（不计入 JS 错误）
+  [PASS] C4 离线重载阶段 0 个 JS 运行时错误  jsErrors=0
+  已恢复在线（offline:false）
+
+[C5] file:// 单文件版 file:///workspace/背群英文言版.html
+------------------------------------------------------------------------------
+  {"href":"file:///workspace/%E8%83%8C%E7%BE%A4%E8%8B%B1%E6%96%87%E8%A8%80%E7%89%88.html","protocol":"file:","readyState":"complete","title":"背群英·文言版","rootChildren":1,"rootHtmlLen":6763,"tabCount":7,"tabLabels":["背诵","听读","词库","错词本","句式","出处","我的"],"q1Options":4,"stem":"《烛之武退秦师》 · 左丘明 · 先秦 / 例句 #2"}
+  Network.requestWillBeSent 总数 = 1
+    file:///workspace/%E8%83%8C%E7%BE%A4%E8%8B%B1%E6%96%87%E8%A8%80%E7%89%88.html
+  其中 http(s) 外部请求 = 0   file:// 请求 = 1   其他(data:/blob:) = 0
+  [PASS] C5 file:// 版 0 个外部 http(s) 请求  httpReqs=0（全部请求 1 个，均为 file:// 主文档）
+  SW 状态: {"present":true,"controller":null,"reg":null,"getRegError":"SecurityError: Failed to get a ServiceWorkerRegistration: The URL protocol of the current origin ('null') is not supported."}
+  [PASS] C5 navigator.serviceWorker.controller === null  controller=null
+  [PASS] C5 file:// 下无 SW 注册（协议条件注册已跳过）  reg=null getRegError=SecurityError: Failed to get a ServiceWorkerRegistration: The URL protocol of the current origin ('null') is not supported.
+  [PASS] C5 file:// 版 React 挂载成功  children=1 htmlLen=6763
+  [PASS] C5 协议为 file:  file:
+  [PASS] C5 页面标题  背群英·文言版
+  [PASS] C5 7 个 Tab 渲染  tabCount=7 背诵/听读/词库/错词本/句式/出处/我的
+
+  [C5] 答题流程：例句题干 → Q1 判义项 → Q2 现代意思 → AnswerBox
+    题干例句: 《烛之武退秦师》 · 左丘明 · 先秦 / 例句 #2
+  [PASS] C5 Q1 判义项四选一  options=4
+  [PASS] C5 Q1 作答后 Q2 出现  q2Block=true
+  [PASS] C5 Q2 现代意思四选一  options=4
+  [PASS] C5 Q2 作答后 AnswerBox 解析区出现  answerBox=true
+    解析区小节: 一、同义项例句（3 条，均带出处与全句翻译） / 二、运用场景 / 判别提示 / 三、词类活用（flexUsage） / 四、古今异义（ancientModern） / 五、关联特殊句式（点击跳句式页）
+    解析区例句卡片数 = 3
+  [PASS] C5 AnswerBox 解析区含 ≥3 条例句  exampleCards=3
+  C5 file:// 阶段 JS 运行时错误数 = 0   网络类 error 日志数 = 0（不计入 JS 错误）
+  [PASS] C5 file:// 阶段 0 个 JS 运行时错误  jsErrors=0
+
+==============================================================================
+PWA_BROWSER_PASS: YES   失败项数=0
+==============================================================================
