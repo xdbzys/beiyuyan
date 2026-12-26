@@ -1,0 +1,57 @@
+==============================================================================
+v2 静态扫描复核  |  QA 严过关
+源码文件数=12   成品=/workspace/背群英文言版.html   成品字节=433365
+==============================================================================
+
+[E1] listenPhonetic → listenSubtitle 重命名
+------------------------------------------------------------------------------
+  listenPhonetic : 源码=0（(无)）  成品=0
+  listenSubtitle : 源码=2（src/styles.css×1, src/ui.jsx×1）  成品=2
+  [PASS] src/ 与成品 listenPhonetic 均 0 命中  src=0 fin=0
+  [PASS] listenSubtitle 源码/成品均 ≥1 命中  src=2 fin=2
+
+[E2] 禁用项（源码 / 成品，期望全 0）
+------------------------------------------------------------------------------
+  ghp_ token                     源码=  0  成品=  0
+  [PASS] 禁用项[ghp_ token] 全 0  src=0 fin=0
+  fetch(                         源码=  0  成品=  0
+  [PASS] 禁用项[fetch(] 全 0  src=0 fin=0
+  XMLHttpRequest                 源码=  0  成品=  0
+  [PASS] 禁用项[XMLHttpRequest] 全 0  src=0 fin=0
+  alert(                         源码=  0  成品=  0
+  [PASS] 禁用项[alert(] 全 0  src=0 fin=0
+  外部 src|href="http…"            源码=  0  成品=  0
+  [PASS] 禁用项[外部 src|href="http…"] 全 0  src=0 fin=0
+  成品 <script ... src=           = 0
+  成品 <link ... href=            = 0
+  成品 <img ... src=              = 0
+  成品 <iframe                    = 0
+  成品 CSS @import                = 0
+  成品 url(http                   = 0
+  成品 import(                    = 0
+  [PASS] 成品无任何外部资源引用标签  合计=0
+  成品 https?:// 字符串总数（sources 参考链接，纯数据非请求） = 59
+
+[E3] 听读四件套「各 1 套」+ speechSynthesis 唯一文件
+------------------------------------------------------------------------------
+  class SpeakEngine                  = 1  src/listen.jsx×1
+  [PASS] 四件套[class SpeakEngine] 恰好 1 套  实际 1
+  export function ListenProvider     = 1  src/listen.jsx×1
+  [PASS] 四件套[export function ListenProvider] 恰好 1 套  实际 1
+  export function ListenPlayer       = 1  src/ui.jsx×1
+  [PASS] 四件套[export function ListenPlayer] 恰好 1 套  实际 1
+  export function useListen          = 1  src/listen.jsx×1
+  [PASS] 四件套[export function useListen] 恰好 1 套  实际 1
+  window.speechSynthesis 命中: src/listen.jsx×6
+  命中文件: listen.jsx
+  [PASS] window.speechSynthesis 仅出现在 listen.jsx  listen.jsx
+
+[E4] TABS 仍为 7
+------------------------------------------------------------------------------
+  TABS 定义数 = 1
+  TABS 元素数 = 7   明细: learn→背诵 | listen→听读 | library→词库 | wrong→错词本 | pattern→句式 | source→出处 | me→我的
+  [PASS] TABS 定义 1 处、元素 7 个且映射一致  定义=1 元素=7
+
+==============================================================================
+V2_STATIC_PASS: YES   失败项数=0
+==============================================================================
