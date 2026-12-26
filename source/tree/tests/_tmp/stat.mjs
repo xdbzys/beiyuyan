@@ -1,0 +1,15 @@
+import { words } from '/workspace/wenyan-recite/src/data/wordBank.js';
+const shi = words.filter(w=>w.category==='实词');
+const xu = words.filter(w=>w.category==='虚词');
+console.log('总数', words.length, '实词', shi.length, '虚词', xu.length);
+const senses = words.reduce((n,w)=>n+(w.senses||[]).length,0);
+const units = words.reduce((n,w)=>n+(w.senses||[]).reduce((m,s)=>m+(s.examples||[]).length,0),0);
+console.log('义项', senses, '例句', units, '平均', (units/senses).toFixed(2));
+const dist = {};
+words.forEach(w=>(w.senses||[]).forEach(s=>{const k=(s.examples||[]).length; dist[k]=(dist[k]||0)+1;}));
+console.log('义项例句数分布', JSON.stringify(dist));
+const thin = [];
+words.forEach(w=>(w.senses||[]).forEach(s=>{ if((s.examples||[]).length<2) thin.push(w.char+' '+s.id+' '+s.gloss.slice(0,16)); }));
+console.log('少于2条例句的义项', thin.length); console.log(thin.slice(0,40).join('\n'));
+console.log('实词清单:', shi.map(w=>w.char).join(''));
+console.log('虚词清单:', xu.map(w=>w.char).join(''));
