@@ -1,0 +1,15 @@
+import { words } from '/workspace/wenyan-recite/src/data/wordBank.js';
+const std120 = '爱安被倍本鄙兵病察朝曾乘诚除辞从殆当道得度非复负盖故顾固归国过何恨胡患或疾及即既假间见解就举绝堪克类怜弥莫乃内期奇迁请穷去劝却如若善少涉胜识使是适书孰属数率说私素汤涕徒亡王望恶微悉相谢信兴行幸修徐许阳要宜遗贻易阴右再造知致质治诸贼族卒走左坐';
+const std18 = '而何乎乃其且若所为焉也以因于与则者之';
+const stdArr = Array.from(new Set(std120.split('')));
+const shi = words.filter(w=>w.category==='实词').map(w=>w.char);
+const xu = words.filter(w=>w.category==='虚词').map(w=>w.char);
+console.log('标准实词表字数', stdArr.length);
+const miss = stdArr.filter(c=>shi.indexOf(c)<0);
+const extra = shi.filter(c=>stdArr.indexOf(c)<0);
+console.log('实词库缺:', miss.join('')||'无');
+console.log('实词库多:', extra.join('')||'无');
+const missXu = std18.split('').filter(c=>xu.indexOf(c)<0);
+const extraXu = xu.filter(c=>std18.indexOf(c)<0);
+console.log('虚词库缺:', missXu.join('')||'无');
+console.log('虚词库多:', extraXu.join('')||'无');
