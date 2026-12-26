@@ -1,0 +1,91 @@
+==============================================================================
+静态扫描  |  QA 严过关  |  数据源: /workspace/背群英文言版.html + /workspace/wenyan-recite
+==============================================================================
+源码文件数: 12 → core.js, wordBank.js, listen.jsx, main.jsx, pagesExtra.jsx, pagesLearn.jsx, pagesLibrary.jsx, styles.css, ui.jsx, index.html, vite.config.js, package.json
+成品字节数: 432386
+
+[1] 源码「唯一定义」计数（期望各为 1）
+------------------------------------------------------------------------------
+  class SpeakEngine 定义                       =   1  OK  src/listen.jsx:1
+  new SpeakEngine() 实例化                      =   1  OK  src/listen.jsx:1
+  export const speakEngine 单例                =   1  OK  src/listen.jsx:1
+  new window.SpeechSynthesisUtterance        =   1    src/listen.jsx:1
+  window.speechSynthesis 调用/判定               =   6    src/listen.jsx:6
+  export function ListenProvider             =   1    src/listen.jsx:1
+  export function ListenPlayer               =   1    src/ui.jsx:1
+  export function useListen                  =   1    src/listen.jsx:1
+  const ListenContext = createContext        =   1    src/listen.jsx:1
+  export const TABS 定义                       =   1  OK  src/ui.jsx:1
+  export function AnswerBox                  =   1    src/ui.jsx:1
+  export function ExampleCard                =   1    src/ui.jsx:1
+  export function WordCard                   =   1    src/ui.jsx:1
+  export function ProgressBar                =   1    src/ui.jsx:1
+  export function appTip                     =   1    src/core.js:1
+  export function TabBar                     =   1    src/ui.jsx:1
+
+[2] TABS 元素（期望 7 个，映射 PRD §3.1）
+------------------------------------------------------------------------------
+  个数 = 7
+  明细 = learn→背诵 | listen→听读 | library→词库 | wrong→错词本 | pattern→句式 | source→出处 | me→我的
+  与 PRD 映射逐项一致 = YES
+  main.jsx renderPage 的 case 分支数 = 7
+
+[3] 禁用项计数（源码 / 成品，期望全为 0）
+------------------------------------------------------------------------------
+  alert(                               源码=  0  成品=  0
+  fetch(                               源码=  0  成品=  0
+  XMLHttpRequest                       源码=  0  成品=  0
+  ghp_ token                           源码=  0  成品=  0
+  src="http(s)://" 外部资源                源码=  0  成品=  0
+  <script type="module"                源码=  3  成品=  0
+  <link rel="stylesheet"               源码=  0  成品=  0
+  成品 https?:// 字符串总数（sources 参考链接，纯数据非请求） = 57
+  按域名归类: {"react.dev":2,"www.w3.org":18,"m.gaosan.com":2,"yw.chazidian.com":2,"m.yigaokao.com":1,"www.lqjyw.net":1,"zy.21cnjy.com":1,"zh.m.wikibooks.org":1,"m.gushiwen.cn":1,"www.gushiwen.org":2,"www.gushiwen.cn":2,"poems.jerryz.com.cn":1,"zk.chazidian.com":1,"mp.weixin.qq.com":1,"shici.chazidian.com":1,"pydc.gov.cn":1,"www.wuhaihbw.jcy.gov.cn":3,"yuwen360.com":1,"www.shicile.com":1,"m.ruiwen.com":1,"m.gushiwen.org":2,"fr.cctv.com":1,"chinakongzi.org":1,"zh.wikisource.org":1,"pc1.05wang.com":1,"old.hwjyw.com":1,"cd.edb.gov.hk":1,"www.shidianguji.com":1,"tag.gushici.org":1,"jkq.wuhaneduyun.cn":1,"www.jinbojiaoyu.com":1,"m.toutiao.com":1}
+  成品 <script 标签数 = 2  <style 标签数 = 1  id="root" 数 = 1
+  成品外部引用标签/语句计数（期望全 0）:
+    <script ... src=         = 0
+    <link ... href=          = 0
+    <img ... src=            = 0
+    <iframe                  = 0
+    CSS @import              = 0
+    CSS/JS url(http          = 0
+    import(... 动态导入          = 0
+
+[4] 英语专属 / 已裁剪功能关键词（区分注释命中与代码命中）
+------------------------------------------------------------------------------
+  WHEEL_EN_REPEAT            源码代码行=0 注释行=2 成品=0  listen.jsx(代码0/注释2)
+  OCR                        源码代码行=0 注释行=1 成品=0  main.jsx(代码0/注释1)
+  音标                         源码代码行=0 注释行=1 成品=0  main.jsx(代码0/注释1)
+  词形变化                       源码代码行=0 注释行=1 成品=0  main.jsx(代码0/注释1)
+  词根词缀                       源码代码行=0 注释行=2 成品=0  main.jsx(代码0/注释1) styles.css(代码0/注释1)
+  热更新                        源码代码行=0 注释行=1 成品=0  main.jsx(代码0/注释1)
+  离线英文语音包                    源码代码行=0 注释行=2 成品=0  listen.jsx(代码0/注释1) main.jsx(代码0/注释1)
+  （上表仅列出有命中的关键词；注释命中为「已删除 X」的说明文字，不构成功能残留）
+
+[5] TTS 降级保护分支（speechSynthesis 不存在时应静默降级）
+------------------------------------------------------------------------------
+  supported 能力探测                         命中 = 1
+  if (!this.supported) 可视文本降级            命中 = 1
+  不支时 appTip 提示                          命中 = 1
+  cancel() 中的 try/catch                  命中 = 1
+  播放单段 try/catch                         命中 = 1
+  zh-CN voice 设置                         命中 = 1
+  降级分支原文摘录:
+    if (!this.supported) {
+          let vi = 0;
+          const step = () => {
+            if (myGeneration !== this.generation) return;
+            if (vi >= list.length) { onFinish(); return; }
+            onSegment(list[vi], vi, list.length);
+            vi += 1;
+            this.later(step, Math.max(800, gapMs + 1200));
+          };
+          step();
+          return;
+        }
+    
+        let i = 0;
+        const speakOne = () => {
+          if (myGeneration !== this.generation) return;
+          i
+==============================================================================
