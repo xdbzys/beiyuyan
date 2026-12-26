@@ -1,0 +1,88 @@
+========================================================================
+背群英·文言版 数据完整性全量校验  |  QA 严过关
+数据源 : /workspace/wenyan-recite/src/data/wordBank.js
+模式   : 自证伪（--self-test，注入 10 条坏数据）
+========================================================================
+[C01] 规模与分布（全量计数，非抽样）
+  words                = 16 词（虚词 10 / 实词 6 / 其他 0）
+  senses               = 40 义项
+  examples（词库例句） = 124 条
+  syntaxPatterns       = 8 类，类别分布 = {"判断类":1,"被动类":1,"省略类":1,"倒装类":4,"固定结构类":1}
+  patterns.examples    = 23 条
+  合计带出处例句       = 147 条
+  chapters             = 5 章
+  sources              = 37 条
+  PRD §0 基线对照      : words 16(虚10/实6) / senses 40 / examples 124 / patterns 8(25例) / sources 37
+  → 与基线不一致（见下方明细）
+[C02] 每义项 >= 3 条例句：检查 40 个义项，最小例句数见失败明细
+[C03] 例句 7 字段非空：共检查 124 条例句 × 7 字段 = 868 个字段
+[C04] 原句含目标字：共检查 124 条例句
+[C05] flexUsage / ancientModern：检查 16 个词条 × 2 类字段
+[C06] relatedPatterns 悬空引用：句式 id 池 8 个
+[C07] chapters[].wordIds 悬空引用：词条 id 池 16 个
+[C08] 句式例句 >= 2 条且 4 字段：检查 8 类 / 23 条例句 × 4 字段 = 92 个字段
+[C09] 重复例句：全库 147 条 → 去重后 125 条；重复组 19 组，多余 22 条（同一义项内重复才判失败）
+[C10] 占位文本：正则 /(示例|TODO|待补充|占位文本|placeholder|lorem ipsum|待填写)/i，扫描例句 7 字段 / 活用与古今条目 / 句式字段
+[C11] id 唯一性：words / senses / syntaxPatterns / chapters 四组
+[C12] chapters / sources 基础字段：5 章 + 37 条
+[C13] 出处篇名交叉覆盖：不同出处 30 个，未见于 sources 文本 5 处（提示项，不判失败）
+------------------------------------------------------------------------
+失败明细（10 条）
+------------------------------------------------------------------------
+    1. [C02] words[zhi]/senses[zhi-s1].examples → 例句数 2 < 3（硬性要求每义项 >= 3 条）
+    2. [C03] words[zhi]/senses[zhi-s2]/examples[0].translation → 字段为空/缺失（值为 ""）
+    3. [C04] words[qi]/senses[qi-s1]/examples[0].text → 原句不含目标字「其」：这一句里根本没有目标字。
+    4. [C05] words[er].flexUsage.items → has=true 但 items 为空
+    5. [C06] words[yi].relatedPatterns[2] → 悬空引用句式 id「__dangling_pattern__」
+    6. [C10] words[nai]/senses[nai-s1]/examples[0].text → 疑似占位文本：TODO 待补充的示例句乃
+    7. [C07] chapters[ch-xuci-pronoun].wordIds[4] → 悬空引用词条 id「__ghost_word__」
+    8. [C08] syntaxPatterns[judgment].examples → 例句数 1 < 2（要求每类 >= 2 条）
+    9. [C09] sense/pattern[yu-s1] → 同一义项/句式类别内重复原句 2 次：壬戌之秋，七月既望，苏子与客泛舟游于赤壁之下。
+   10. [C11] chapters[1].id → 重复 id「ch-xuci-pronoun」
+------------------------------------------------------------------------
+提示明细（24 条，仅为人工复核线索）
+------------------------------------------------------------------------
+    1. [C09] duplicate#1 → 原句出现 2 次（古之学者必有师…）：words[zhi]/senses[zhi-s1]/examples[0]@《师说》 | words[zhe]/senses[zhe-s1]/examples[0]@《师说》
+    2. [C09] duplicate#2 → 原句出现 2 次（项王则受璧置之坐上…）：words[zhi]/senses[zhi-s2]/examples[2]@《鸿门宴》 | words[zuo]/senses[zuo-s2]/examples[1]@《鸿门宴》
+    3. [C09] duplicate#3 → 原句出现 2 次（臣之壮也犹不如人今老矣无能为也已…）：words[zhi]/senses[zhi-s3]/examples[0]@《烛之武退秦师》 | words[wei]/senses[wei-s1]/examples[0]@《烛之武退秦师》
+    4. [C09] duplicate#4 → 原句出现 2 次（行李之往来共其乏困君亦无所害…）：words[zhi]/senses[zhi-s3]/examples[1]@《烛之武退秦师》 | words[qi]/senses[qi-s1]/examples[1]@《烛之武退秦师》
+    5. [C09] duplicate#5 → 原句出现 2 次（圣人之所以为圣愚人之所以为愚其皆出于此乎…）：words[qi]/senses[qi-s2]/examples[0]@《师说》 | words[suo]/senses[suo-s2]/examples[1]@《师说》
+    6. [C09] duplicate#6 → 原句出现 2 次（青取之于蓝而青于蓝冰水为之而寒于水…）：words[er]/senses[er-s1]/examples[0]@《劝学》 | words[yu]/senses[yu-s2]/examples[0]@《劝学》
+    7. [C09] duplicate#7 → 原句出现 2 次（九月甲午晋侯秦伯围郑以其无礼于晋且贰于楚也…）：words[yi]/senses[yi-s1]/examples[0]@《烛之武退秦师》 | syntaxPatterns[adv-post]/examples[1]@《烛之武退秦师》
+    8. [C09] duplicate#8 → 原句出现 3 次（若舍郑以为东道主行李之往来共其乏困君亦无所害…）：words[yi]/senses[yi-s2]/examples[1]@《烛之武退秦师》 | words[wei]/senses[wei-s1]/examples[1]@《烛之武退秦师》 | words[suo]/senses[suo-s1]/examples[2]@《烛之武退秦师》
+    9. [C09] duplicate#9 → 原句出现 3 次（壬戌之秋七月既望苏子与客泛舟游于赤壁之下…）：words[yu]/senses[yu-s1]/examples[0]@《赤壁赋》 | words[yu]/senses[yu-s1]/examples[3]@《赤壁赋》 | syntaxPatterns[adv-post]/examples[0]@《赤壁赋》
+   10. [C09] duplicate#10 → 原句出现 2 次（不拘于时学于余…）：words[yu]/senses[yu-s3]/examples[0]@《师说》 | syntaxPatterns[passive]/examples[2]@《师说》
+   11. [C09] duplicate#11 → 原句出现 2 次（臣诚恐见欺于王而负赵故令人持璧归间至赵矣…）：words[yu]/senses[yu-s3]/examples[2]@《廉颇蔺相如列传》 | syntaxPatterns[passive]/examples[1]@《廉颇蔺相如列传》
+   12. [C09] duplicate#12 → 原句出现 2 次（见渔人乃大惊问所从来…）：words[nai]/senses[nai-s1]/examples[2]@《桃花源记》 | syntaxPatterns[ellipsis]/examples[0]@《桃花源记》
+   13. [C09] duplicate#13 → 原句出现 2 次（今君乃亡赵走燕燕畏赵其势必不敢留君而束君归赵矣…）：words[nai]/senses[nai-s2]/examples[2]@《廉颇蔺相如列传》 | words[zou]/senses[zou-s2]/examples[0]@《廉颇蔺相如列传》
+   14. [C09] duplicate#14 → 原句出现 2 次（不者若属皆且为所虏…）：words[wei]/senses[wei-s3]/examples[0]@《鸿门宴》 | syntaxPatterns[passive]/examples[0]@《鸿门宴》
+   15. [C09] duplicate#15 → 原句出现 3 次（师者所以传道受业解惑也…）：words[suo]/senses[suo-s2]/examples[0]@《师说》 | words[zhe]/senses[zhe-s2]/examples[0]@《师说》 | syntaxPatterns[judgment]/examples[0]@《师说》
+   16. [C09] duplicate#16 → 原句出现 2 次（客有吹洞箫者倚歌而和之…）：words[zhe]/senses[zhe-s3]/examples[0]@《赤壁赋》 | syntaxPatterns[attrib-post]/examples[0]@《赤壁赋》
+   17. [C09] duplicate#17 → 原句出现 2 次（石之铿然有声者所在皆是也而此独以钟名何哉…）：words[zhe]/senses[zhe-s3]/examples[1]@《石钟山记》 | syntaxPatterns[attrib-post]/examples[1]@《石钟山记》
+   18. [C09] duplicate#18 → 原句出现 2 次（填然鼓之兵刃既接弃甲曳兵而走…）：words[bing]/senses[bing-s1]/examples[1]@《寡人之于国也》 | words[zou]/senses[zou-s1]/examples[0]@《寡人之于国也》
+   19. [C09] duplicate#19 → 原句出现 2 次（顾吾念之强秦之所以不敢加兵于赵者徒以吾两人在也…）：words[bing]/senses[bing-s3]/examples[0]@《廉颇蔺相如列传》 | words[gu]/senses[gu-s2]/examples[2]@《廉颇蔺相如列传》
+   20. [C13] words[bing]/senses[bing-s1]/examples[2] → 出处篇名「《得道多助，失道寡助》」未见于 sources 的 title/note 文本
+   21. [C13] words[bing]/senses[bing-s3]/examples[1] → 出处篇名「《得道多助，失道寡助》」未见于 sources 的 title/note 文本
+   22. [C13] words[bing]/senses[bing-s3]/examples[2] → 出处篇名「《扬州慢》」未见于 sources 的 title/note 文本
+   23. [C13] words[qu]/senses[qu-s2]/examples[1] → 出处篇名「《归去来兮辞·序》」未见于 sources 的 title/note 文本
+   24. [C13] syntaxPatterns[pred-front]/examples[1] → 出处篇名「《南阳县君谢氏墓志铭》（2010 年高考语文江苏卷）」未见于 sources 的 title/note 文本
+------------------------------------------------------------------------
+DATA_PASS: NO
+------------------------------------------------------------------------
+------------------------------------------------------------------------
+自证伪核对：每条注入的坏数据是否都被脚本捕获
+------------------------------------------------------------------------
+   1. [C02] 已捕获 ← 把 zhi/zhi-s1 例句削到 2 条
+   2. [C03] 已捕获 ← 把 zhi/zhi-s2/examples[0].translation 置空
+   3. [C04] 已捕获 ← 把 qi 的一条原句改成不含「其」
+   4. [C05] 已捕获 ← 把 er.flexUsage 设为 has=true 且 items 为空
+   5. [C06] 已捕获 ← 给 yi.relatedPatterns 插入悬空句式 id
+   6. [C07] 已捕获 ← 给 ch-xuci-pronoun.wordIds 插入悬空词条 id
+   7. [C08] 已捕获 ← 把 judgment 例句削到 1 条
+   8. [C09] 已捕获 ← 在 yu/yu-s1 内复制一条完全相同的例句
+   9. [C10] 已捕获 ← 把 nai 一条原句改成含占位词的假句
+  10. [C11] 已捕获 ← 让 chapters[1].id 与 chapters[0].id 重复
+------------------------------------------------------------------------
+注入后整体结论应为 DATA_PASS: NO → 符合预期
+SELFTEST_PASS: YES
+------------------------------------------------------------------------
