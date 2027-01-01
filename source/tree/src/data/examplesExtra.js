@@ -114,11 +114,13 @@ export const examplesExtra = {
     { text: '所得表众亦极七八万耳。', source: '《赤壁之战》', author: '司马光', era: '北宋', context: '估计曹操所得刘表降兵数量。', scene: '「得」后接「表众」，是获得、得到。', translation: '所得到的刘表的兵众也最多不过七八万罢了。', wordTranslation: '得到、获得' }
   ],
   'de-s3': [
+    { text: '自以为得之矣。', source: '《石钟山记》', author: '苏轼', era: '北宋', context: '苏轼夜乘小舟实地考察石钟山命名缘由。', scene: '「得之」指对命名缘由的判断得当、正确。', translation: '自己认为得到了它的真相。', wordTranslation: '得当、领会正确' }
   ],
   'gu-s1': [
     { text: '故遣将守关者，备他盗之出入与非常也。', source: '《鸿门宴》', author: '司马迁', era: '西汉', context: '刘邦向项羽解释派兵守关的原因。', scene: '「故」在句首引出结论，译所以。', translation: '所以派遣将领把守函谷关，是为了防备其他盗贼进出和意外的变故。', wordTranslation: '所以，连词' }
   ],
   'gu-s2': [
+    { text: '桓侯故使人问之。', source: '《扁鹊见蔡桓公》', author: '韩非', era: '战国', context: '扁鹊几次指出桓侯有病，桓侯不悦。', scene: '「故」修饰「使人问」，是特意、故意。', translation: '桓侯特意派人去问他。', wordTranslation: '特意、故意' }
   ],
   'ju-s1': [
     { text: '举酒属客，诵明月之诗。', source: '《赤壁赋》', author: '苏轼', era: '北宋', context: '苏轼与客泛舟赤壁，饮酒赋诗。', scene: '「举」带宾语「酒」，是端起、举起。', translation: '举起酒杯劝客人饮酒，吟诵《明月》的诗句。', wordTranslation: '举起、端起，动词' }
@@ -637,6 +639,7 @@ export const examplesExtra = {
     { text: '举孝廉不行，连辟公府不就。', source: '《张衡传》', author: '范晔', era: '南朝宋', context: '写张衡不慕荣利，屡受征辟而不应。', scene: '「就」后省略官职，是赴任、就职。', translation: '（张衡）被推举为孝廉没有去，屡次被公府征召也不去就任。', wordTranslation: '就任、赴任，动词' }
   ],
   'lei-s1': [
+    { text: '佛印绝类弥勒。', source: '《核舟记》', author: '魏学洢', era: '明', context: '写核舟上苏轼与佛印等人的神态。', scene: '「绝类」即极像，「类」是类似。', translation: '佛印极像弥勒菩萨。', wordTranslation: '像、类似' }
   ],
   'qian-s3': [
     { text: '感斯人言，是夕始觉有迁谪意。', source: '《琵琶行》序', author: '白居易', era: '唐', context: '白居易听琵琶女身世后自伤。', scene: '「迁」指贬谪、放逐。', translation: '被这个人的话触动，这天晚上才感到有被贬谪的意味。', wordTranslation: '贬谪、放逐，动词' }
@@ -709,5 +712,23 @@ export const examplesExtra = {
   ],
   'zai-s1': [
     { text: '田忌一不胜而再胜。', source: '《史记·孙子吴起列传》', author: '司马迁', era: '西汉', context: '田忌与齐王赛马，三局两胜赢得千金。', scene: '「再」与「一」对举，是两次。', translation: '田忌一次失败而两次获胜。', wordTranslation: '两次，数词' }
+  ],
+  'cong-s1': [
+    { text: '一狼得骨止，一狼仍从。', source: '《狼》', author: '蒲松龄', era: '清', context: '屠户遇狼，投骨应付两狼。', scene: '「从」写狼跟随屠户，是跟从。', translation: '一只狼得到骨头停了下来，另一只狼仍然跟着。', wordTranslation: '跟随、跟从' }
+  ],
+  'du-s3': [
+    { text: '先自度其足而置之其坐。', source: '《郑人买履》', author: '韩非', era: '战国', context: '郑人买鞋，先在家里量好尺码。', scene: '「度」读 duó，动词，量长短。', translation: '他先在家里量了自己的脚，把量好的尺码放在座位上。', wordTranslation: '量（长短），读 duó' }
+  ],
+  'huan-s2': [
+    { text: '一日纵敌，数世之患也。', source: '《左传·僖公三十三年》', author: '左丘明', era: '春秋', context: '殽之战前，晋帅争论是否纵放秦军三帅。', scene: '「患」是名词，指后世的祸患。', translation: '放走敌人一天，就是几世的祸患啊。', wordTranslation: '祸患、灾难' }
+  ],
+  'lei-s2': [
+    { text: '举类迩而见义远。', source: '《屈原列传》', author: '司马迁', era: '西汉', context: '司马迁评《离骚》称物引譬的写法。', scene: '「类」指所引的事例、种类。', translation: '（他）所举的事例近浅而寄寓的意义深远。', wordTranslation: '事例、种类' }
+  ],
+  'shu-s2': [
+    { text: '家书抵万金。', source: '《春望》', author: '杜甫', era: '唐', context: '安史之乱中杜甫身处沦陷的长安。', scene: '「家书」即家信、字条，一封抵得上万两黄金。', translation: '一封家信抵得上万两黄金。', wordTranslation: '书信、字条' }
+  ],
+  'shu4-s1': [
+    { text: '珠可历历数也。', source: '《核舟记》', author: '魏学洢', era: '明', context: '写核舟窗上刻的对联与珠子。', scene: '「数」读 shǔ，动词，清点、计算。', translation: '珠子可以清清楚楚地数出来。', wordTranslation: '清点、计算（shǔ）' }
   ],
 };

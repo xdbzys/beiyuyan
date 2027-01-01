@@ -32,9 +32,9 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { appTip } from './core.js';
 
 /** 本地页面三段版本号，与清单 version / apkVersion / webVersion / versionName 一致。 */
-export const APP_VERSION = '1.23.0';
+export const APP_VERSION = '1.23.1';
 /** 本地版本码，与 APK android:versionCode / versionCode 一致。 */
-export const APP_VERSION_CODE = 139;
+export const APP_VERSION_CODE = 140;
 /** 产品标识，清单双重校验字段之一。 */
 export const PRODUCT = '背语雁';
 /** 安卓包名，清单双重校验字段之一。 */
@@ -71,14 +71,14 @@ const LAST_VERSION_KEY = 'wenyan_last_version';
  */
 export const RELEASE_NOTES = [
   {
-    version: 'v1.23.0',
+    version: 'v1.23.1',
     items: [
       '新增 · 专项训练：背诵页一键按「通假字 / 古今异义 / 词类活用 / 多音字 / 句式考点」成套组卷，走独立温习流程，高考专项突破不再逐词找',
       '新增 · 句式自测：句式页「看例句辨句式」四选一练习，答后给翻译、句式分析与判别规则，末尾出小结并可换一批重练',
       '新增 · 默写错句考点闭环：默写小结新增「温习错句考点」，把错句中挖空的考点字对应词条组成温习队列（上限 30 题）',
       '修复 · 断点回归测试环境：浏览器回归套件改为独立进程组启动与整组回收，不再出现测试间状态串扰',
       '优化 · 通假字标签判定兼容释义「通「X」」写法，词条详情与知识类型统计更准',
-      '优化 · 29 个高频义项各补一条真实课内 / 经典用例，单例句义项全部清零',
+      '优化 · 38 个高频义项各补一条真实课内 / 经典用例（如「一狼仍从」「佛印绝类弥勒」），单一例句义项明显减少',
     ]
   },
   {

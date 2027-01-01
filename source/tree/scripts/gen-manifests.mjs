@@ -33,8 +33,8 @@ const SITE_INDEX = path.join(DEPLOY, 'index.html');
 
 const PRODUCT = '\u80cc\u8bed\u96c1';
 const PACKAGE_NAME = 'com.beiyuyan.wenyan';
-const VERSION = '1.23.0';
-const VERSION_CODE = 139;
+const VERSION = '1.23.1';
+const VERSION_CODE = 140;
 const MIN_VERSION_CODE = 100;
 const RELEASE_DATE = '2027-01-01';
 const MIN_SDK = 21;
@@ -48,7 +48,7 @@ const CURRENT_NOTES = [
   '新增 · 默写错句考点闭环：默写小结新增「温习错句考点」，把错句中挖空的考点字对应词条组成温习队列（上限 30 题）',
   '修复 · 断点回归测试环境：浏览器回归套件改为独立进程组启动与整组回收，不再出现测试间状态串扰',
   '优化 · 通假字标签判定兼容释义「通「X」」写法，词条详情与知识类型统计更准',
-  '优化 · 29 个高频义项各补一条真实课内 / 经典用例，单例句义项全部清零',
+  '优化 · 38 个高频义项各补一条真实课内 / 经典用例（如「一狼仍从」「佛印绝类弥勒」），单一例句义项明显减少',
 ]
 const CHANGELOG = ['v' + VERSION + ' 专项训练 / 句式自测 / 默写错句考点闭环']
   .concat(CURRENT_NOTES).join('\n');

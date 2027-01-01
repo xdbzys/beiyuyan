@@ -110,7 +110,7 @@
     },
     {
       "path": "scripts/gen-manifests.mjs",
-      "size": 28372,
+      "size": 28426,
       "text": true,
       "lines": 593
     },
@@ -236,7 +236,7 @@
     },
     {
       "path": "src/update.js",
-      "size": 54513,
+      "size": 54567,
       "text": true,
       "lines": 1120
     },
@@ -518,7 +518,7 @@
     },
     {
       "path": "android/assets/index.html",
-      "size": 1141300,
+      "size": 1144146,
       "text": true,
       "lines": 109
     },
@@ -548,9 +548,9 @@
     },
     {
       "path": "src/data/examplesExtra.js",
-      "size": 82086,
+      "size": 85118,
       "text": true,
-      "lines": 713
+      "lines": 734
     },
     {
       "path": "src/data/polyphone.js",

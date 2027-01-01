@@ -2,7 +2,7 @@
 
 高中文言文实词虚词**语境背诵**软件。最小练习单位为 `(wordId, senseId, exampleId)` 三元组，答案唯一绑定「例句 + 义项」；作答后按简化 SM-2 间隔重复排期，并以本地错词本沉淀薄弱点。
 
-当前版本 **v1.23.0 / versionCode 139**，包名 `com.beiyuyan.wenyan`，签名沿用 `android/beiyuyan.keystore`。
+当前版本 **v1.23.1 / versionCode 140**，包名 `com.beiyuyan.wenyan`，签名沿用 `android/beiyuyan.keystore`。
 
 ## 1. 交付形态与技术栈
 
