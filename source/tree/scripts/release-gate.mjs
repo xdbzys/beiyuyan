@@ -85,6 +85,14 @@ check(actualSize === declaredSize, '清单 apkSize 与 APK 实际大小一致',
 check(actualSha === declaredSha, '清单 apkSha256 与 APK 实际 SHA-256 一致',
   declaredSha.slice(0, 16) + ' vs ' + actualSha.slice(0, 16));
 check(Number(manifest.minVersionCode) <= Number(code), 'minVersionCode 不高于当前版本码');
+check(manifest.forceUpdate === false, '扩展字段 forceUpdate 恒为 false（禁止强制升级）');
+check(Number(manifest.manifestVersion) >= 1, '扩展字段 manifestVersion >= 1');
+check(Number(manifest.rollout) >= 0 && Number(manifest.rollout) <= 100, '扩展字段 rollout 在 0~100');
+check(typeof manifest.channel === 'string' && manifest.channel.length > 0, '扩展字段 channel 非空');
+check(/^\d{4}-\d{2}-\d{2}T/.test(String(manifest.publishedAt || '')), '扩展字段 publishedAt 为 ISO 时间');
+check(typeof manifest.minSupportedVersion === 'string' && manifest.minSupportedVersion.length > 0,
+  '扩展字段 minSupportedVersion 非空');
+check(Object.keys(manifest).length === 24, 'version.json 键数完整（24）');
 
 // 5) 内容质量门禁：字段完整性 / 义项重复 / 例句出处 / 标签冲突 / 干扰项不足
 const content = validateContent({

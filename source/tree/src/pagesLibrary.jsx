@@ -111,6 +111,7 @@ function WrongLibraryView() {
   const [expanded, setExpanded] = useState(null);
   const [query, setQuery] = useState('');
   const [wf, setWf] = useState(loadWrongFilter);
+  const [pageSize, setPageSize] = useState(100);
   const items = Array.isArray(app.wrongItems) ? app.wrongItems : [];
   const groups = useMemo(function () { return groupWrongItems(items, app.index); }, [items, app.index]);
   const rows = useMemo(function () {
@@ -139,9 +140,8 @@ function WrongLibraryView() {
     if (!list.length) { appTip('当前筛选下没有可温习的错题', '错词本'); return; }
     app.startReview(list);
   }
-  const visibleKeys = new Set(filtered.reduce(function (acc, g) {
-    return acc.concat(g.items.map(function (r) { return r.record.key; }));
-  }, []));
+  // 分页加载：每次先渲染 100 条，条目多时不一次挂载 500 个卡片，避免长列表卡顿。
+  const visibleKeys = new Set(rows.slice(0, pageSize).map(function (r) { return r.record.key; }));
 
   return (
     <div className="wrongLibraryView">
@@ -215,6 +215,13 @@ function WrongLibraryView() {
           </div>
         );
       }) : <EmptyState kind="wrong" onAction={function () { app.setTab('learn'); }} />}
+      {rows.length > pageSize ? (
+        <div className="wrongPageMore">
+          <button className="navBtn byy-tap" onClick={function () { setPageSize(function (n) { return n + 100; }); }}>
+            显示更多（已显示 {Math.min(pageSize, rows.length)} / {rows.length} 条）
+          </button>
+        </div>
+      ) : null}
     </div>
   );
 }
@@ -669,6 +676,7 @@ export function WrongPage() {
   const app = useApp();
   const [expanded, setExpanded] = useState(null);
   const [wf, setWf] = useState(loadWrongFilter);
+  const [pageSize, setPageSize] = useState(100);
   const items = Array.isArray(app.wrongItems) ? app.wrongItems : [];
 
   const groups = useMemo(function () { return groupWrongItems(items, app.index); }, [items, app.index]);
@@ -686,7 +694,7 @@ export function WrongPage() {
     if (!list.length) { appTip('当前筛选下没有可温习的错题', '专项温习'); return; }
     app.startReview(list);
   }
-  const visibleKeys = new Set(rows.map(function (r) { return r.record.key; }));
+  const visibleKeys = new Set(rows.slice(0, pageSize).map(function (r) { return r.record.key; }));
 
   return (
     <section className="panel wrongPage">
@@ -754,6 +762,13 @@ export function WrongPage() {
           </div>
         );
       }) : <EmptyState kind="wrong" onAction={function () { app.setTab('learn'); }} />}
+      {rows.length > pageSize ? (
+        <div className="wrongPageMore">
+          <button className="navBtn byy-tap" onClick={function () { setPageSize(function (n) { return n + 100; }); }}>
+            显示更多（已显示 {Math.min(pageSize, rows.length)} / {rows.length} 条）
+          </button>
+        </div>
+      ) : null}
     </section>
   );
 }

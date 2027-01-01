@@ -10,6 +10,7 @@ import {
   senseNotes, senseUnitsOf, setTipSink, shortModern, sourceHasText, sourceTagsOf, useApp
 } from './core.js';
 import { APP_VERSION, RELEASE_NOTES } from './update.js';
+import { ERROR_TEXT, TIP_COPY } from './constants/tips.js';
 
 /* ------------------------------------------------------------------ *
  * 线性 SVG 图标（沿用参考项目同一套图标体系，去 emoji）
@@ -506,8 +507,8 @@ export const EMPTY_COPY = Object.freeze({
 });
 
 export const ERROR_COPY = Object.freeze({
-  update: { title: '检查更新失败', desc: '请检查网络后重试；不影响离线背诵与学习记录。', action: '重试' },
-  backup: { title: '备份解析失败', desc: '请确认粘贴的是完整的本应用 JSON 备份。', action: '返回' }
+  update: { title: '检查更新失败', desc: ERROR_TEXT.network + '；不影响离线背诵与学习记录。', action: '重试' },
+  backup: { title: '备份解析失败', desc: ERROR_TEXT.backupBroken, action: '返回' }
 });
 
 export function EmptyState(props) {
@@ -539,12 +540,6 @@ export function ErrorState(props) {
     </div>
   );
 }
-
-export const TIP_COPY = Object.freeze({
-  learn: '长按词条可标记已掌握并跳过当前循环；点「不再提示」可永久关闭。',
-  wrong: '答错和模糊的词会自动收进来，这里只刷错题。',
-  update: '新版本已就绪，下次启动生效。'
-});
 
 export function PageTip(props) {
   const tipKey = props.tipKey || ('byy_tip_' + props.id);

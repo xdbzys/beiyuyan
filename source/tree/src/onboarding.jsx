@@ -5,26 +5,11 @@
  * 不阻塞学习进度恢复与更新检查，仅在引导层可见时覆盖底部。
  */
 import React, { useState } from 'react';
+import { ONBOARDING_STEPS } from './constants/tips.js';
 
 export const ONBOARDING_KEY = 'byy_onboarding_v1';
 
-export const ONBOARDING_STEPS = [
-  {
-    title: '第一步 · 今日任务',
-    desc: '每天先完成今日任务：新词 + 待温习 + 错词，预计用时已算好。',
-    action: '开始'
-  },
-  {
-    title: '第二步 · 作答与间隔',
-    desc: '答题后选「认识 / 模糊 / 不认识」，系统会据此安排下次温习。',
-    action: '知道了'
-  },
-  {
-    title: '第三步 · 错词本',
-    desc: '答错或模糊的词会自动进入错词本，考前只刷错题更省时间。',
-    action: '去试试'
-  }
-];
+
 
 function isDone() {
   try {

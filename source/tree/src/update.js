@@ -32,9 +32,9 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { appTip } from './core.js';
 
 /** 本地页面三段版本号，与清单 version / apkVersion / webVersion / versionName 一致。 */
-export const APP_VERSION = '1.19.0';
+export const APP_VERSION = '1.20.0';
 /** 本地版本码，与 APK android:versionCode / versionCode 一致。 */
-export const APP_VERSION_CODE = 136;
+export const APP_VERSION_CODE = 137;
 /** 产品标识，清单双重校验字段之一。 */
 export const PRODUCT = '背语雁';
 /** 安卓包名，清单双重校验字段之一。 */
@@ -70,6 +70,16 @@ const LAST_VERSION_KEY = 'wenyan_last_version';
  * 官网 deploy/changelog.json 由此同源生成，二者内容保持一致。
  */
 export const RELEASE_NOTES = [
+  {
+    version: 'v1.20.0',
+    items: [
+      '新增 · 背诵页首屏「今日任务」主卡片，展示今日新词、待温习、错词与预计用时；完成后可复盘错词或继续加练',
+      '新增 · 判定后微练习扩展为同类句判断、古今异义、词类活用、通假识别、特殊句式五类，可随时切换',
+      '完善 · 错词本超过 100 条时分批加载，长列表不再卡顿；更新检查失败与备份恢复失败统一提示并支持重试',
+      '完善 · 新手引导、页内提示与错误提示文案集中统一；填空输入时软键盘弹出自动滚动到可视区',
+      '修复 · 关闭「考句中成分」后断点续学不再停在空白题面；答完退出重开自动续到下一题，刚答过的句子在冷却期内不重复出现'
+    ]
+  },
   {
     version: 'v1.19.0',
     items: [

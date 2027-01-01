@@ -82,12 +82,14 @@ async function main() {
   assert(studyAfter === studyBefore + 1, 'B10 改判未新增当日题量', studyBefore + '→' + studyAfter);
   assert((await body()).includes('已手滑改判'), 'B11 改判状态提示可见');
 
-  // C) 断点续学：刷新后恢复同一队列与游标
+  // C) 断点续学：刷新后恢复同一队列，且已答完的题自动续到下一题（冷却跨退出不重复）
   const saved = await ev(`JSON.parse(localStorage.getItem('byy_learn_state')||'null')`);
   assert(saved && Array.isArray(saved.ids) && saved.cursor === 0, 'C1 本轮队列已落盘', JSON.stringify(saved && saved.cursor));
   await send('Page.navigate', { url: FILE_URL });
   await sleep(1300);
-  assert(await ev(`!!document.querySelector('.answerBox')`), 'C2 刷新后恢复 DONE 阶段与解析区');
+  const resumed = await ev(`JSON.parse(localStorage.getItem('byy_learn_state')||'null')`);
+  assert(resumed && resumed.cursor === 1 && await ev(`!!document.querySelector('.questionBlock')`),
+    'C2 刷新后续到下一题且不重复刚答的那句', JSON.stringify(resumed && resumed.cursor));
 
   // D) 错词本：筛选、排序、错词重测（先构造 2 条真实错题）
   await ev(`(function(){
@@ -95,8 +97,6 @@ async function main() {
     var idxs=Object.keys(window.__byyQAUnits||{});
     return true;
   })()`);
-  await click(/^下一题$/);
-  await sleep(200);
   // 连续两题故意选可能错的选项（Q1 选最后一个，Q2 选第一个）
   for (let i = 0; i < 3; i += 1) {
     if (await ev(`!!document.querySelector('.questionBlock .options button')`)) {

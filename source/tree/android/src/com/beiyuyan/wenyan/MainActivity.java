@@ -8,13 +8,10 @@ import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.database.Cursor;
 import android.database.MatrixCursor;
-import android.media.AudioManager;
 import android.net.Uri;
 import android.os.Bundle;
 import android.os.ParcelFileDescriptor;
 import android.provider.OpenableColumns;
-import android.speech.tts.TextToSpeech;
-import android.speech.tts.UtteranceProgressListener;
 import android.view.KeyEvent;
 import android.webkit.JavascriptInterface;
 import android.webkit.WebChromeClient;
@@ -42,7 +39,7 @@ import java.util.regex.Matcher;
  * 该页面与桌面成品 {@code /workspace/背文雁.html} 逐字节一致，业务资源全部内联。
  * 清单有且仅有 {@code android.permission.INTERNET} 一条权限，仅用于读取本站版本
  * 清单（file:// 页面跨域 fetch 依赖 setAllowUniversalAccessFromFileURLs(true)）；
- * 核心背诵、词库、听读、朗读与进度始终完全离线可用，检查更新失败静默跳过。
+ * 核心背诵、词库与进度始终完全离线可用，检查更新失败静默跳过。
  * 不依赖 AppCompat / AndroidX / 任何第三方库。
  *
  * <p>更新检查采用「WebView 内 JS fetch」而非 {@code HttpURLConnection}：清单解析、
@@ -50,21 +47,19 @@ import java.util.regex.Matcher;
  * {@code src/update.js} 里与网页版共用同一套代码，Java 层无需重复实现协议，
  * 也不会因为原生下载逻辑与页面状态分叉而产生不一致。
  *
- * <p>Android System WebView 通常不实现 Web Speech API 的 {@code speechSynthesis}，
- * 而页面朗读引擎在模块初始化时即写死能力判定。本类因此补齐三件事：
+ * <p>本类提供五组原生桥接：
  * <ol>
- *   <li>用 {@link TextToSpeech} 提供 {@code WenyanTTS} 原生中文语音合成接口；</li>
- *   <li>用 {@code WenyanExternal.open()} 以系统浏览器 Intent 打开官网下载页
- *       （P0 不做应用内静默安装）；</li>
- *   <li>用 {@code WenyanVolume.setEnabled()} 接收页面「音量键翻题」开关状态，
+ *   <li>{@code WenyanExternal.open()} 以系统浏览器 Intent 打开官网下载页；</li>
+ *   <li>{@code WenyanVolume.setEnabled()} 接收页面「音量键翻题」开关状态，
  *       开启后 {@link #onKeyDown} 拦截音量上 / 下键转发给页面翻到下一题
  *       （背群英同款），关闭时交回系统正常调音量；</li>
- *   <li>用 {@link WebView#loadDataWithBaseURL} 在 {@code <head>} 之后、
- *       所有内联脚本之前注入 {@code assets/tts-bridge.js} 与
- *       {@code assets/update-config.js} 两个兼容层；</li>
- *   <li>用 {@code WenyanBackup} 把全量数据快照同步写进 App 私有文件，
- *       WebView 的 localStorage 被系统清理后仍能在启动时自动恢复，数据不丢失。</li>
+ *   <li>{@code WenyanUpdate} 应用内下载、SHA-256 校验与系统安装器调起；</li>
+ *   <li>{@code WenyanBackup} 把全量数据快照同步写进 App 私有文件，
+ *       WebView 的 localStorage 被系统清理后仍能在启动时自动恢复，数据不丢失；</li>
+ *   <li>{@code WenyanBack} 让页面上报「是否还能再退一级」，实现逐级返回。</li>
  * </ol>
+ * 通过 {@link WebView#loadDataWithBaseURL} 在 {@code <head>} 之后、所有内联脚本之前
+ * 注入 {@code assets/update-config.js}。听读 / 语音合成桥接已彻底移除。
  * 注入只发生在内存中，APK 内 {@code assets/index.html} 与成品 HTML 始终逐字节一致。
  * 注入块源码同时挂到 {@code window.__WENYAN_BOOTSTRAP__}，供网页热更新整页替换后
  * 重新插回，避免桥接与 {@code window.__UPDATE_BASE__} 丢失。
@@ -80,14 +75,8 @@ public final class MainActivity extends Activity {
     /** 页面资产文件名。 */
     private static final String ASSET_INDEX = "index.html";
 
-    /** 中文语音合成兼容层资产文件名。 */
-    private static final String ASSET_TTS_BRIDGE = "tts-bridge.js";
-
     /** 构建期生成的 UPDATE_BASE 常量资产文件名（内容仅挂载 window.__UPDATE_BASE__）。 */
     private static final String ASSET_UPDATE_CONFIG = "update-config.js";
-
-    /** 注入到 JS 全局的原生 TTS 接口名，须与 tts-bridge.js 内保持一致。 */
-    private static final String JS_INTERFACE_NAME = "WenyanTTS";
 
     /** 注入到 JS 全局的外部浏览器接口名，须与 src/update.js 内保持一致。 */
     private static final String JS_EXTERNAL_NAME = "WenyanExternal";
@@ -144,11 +133,6 @@ public final class MainActivity extends Activity {
     /** 承载全部界面的 WebView，返回键与销毁时需要使用。 */
     private WebView webView = null;
 
-    /** 原生中文语音合成引擎；未完成初始化时为 null。 */
-    private volatile TextToSpeech tts = null;
-
-    /** 引擎是否已完成 onInit 且中文（Locale.CHINA）可用。 */
-    private volatile boolean ttsReady = false;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -163,7 +147,6 @@ public final class MainActivity extends Activity {
         // JS 接口必须在任何页面加载之前注册。
         configureWebView(webView);
 
-        // 听读功能已下线：不再初始化或注入原生 TTS 接口，保留 TtsBridge 类仅为最小兼容层。
         loadPage();
     }
 
@@ -205,63 +188,6 @@ public final class MainActivity extends Activity {
         web.addJavascriptInterface(new BackBridge(), JS_BACK_NAME);
     }
 
-    /** 创建 TextToSpeech，onInit 成功后校验中文可用性并挂上播放进度回调。 */
-    private void initTextToSpeech() {
-        try {
-            tts = new TextToSpeech(this, status -> {
-                TextToSpeech engine = tts;
-                if (status != TextToSpeech.SUCCESS || engine == null) {
-                    ttsReady = false;
-                    return;
-                }
-
-                boolean chineseAvailable = false;
-                try {
-                    // 缺数据 / 不支持中文时返回负值，graceful 降级为不出声，不抛异常。
-                    int result = engine.setLanguage(Locale.CHINA);
-                    chineseAvailable = result != TextToSpeech.LANG_MISSING_DATA
-                            && result != TextToSpeech.LANG_NOT_SUPPORTED;
-                } catch (Exception ignored) {
-                    chineseAvailable = false;
-                }
-
-                if (chineseAvailable) {
-                    try {
-                        engine.setOnUtteranceProgressListener(new UtteranceProgressListener() {
-                            @Override
-                            public void onStart(String utteranceId) {
-                                // 无需额外处理：页面在 speak 时已切换可视段落。
-                            }
-
-                            @Override
-                            public void onDone(String utteranceId) {
-                                notifyEnd(utteranceId);
-                            }
-
-                            @Override
-                            public void onError(String utteranceId) {
-                                // 引擎把 onend / onerror 都绑定到同一个推进函数，出错也必须推进。
-                                notifyEnd(utteranceId);
-                            }
-
-                            @Override
-                            public void onError(String utteranceId, int errorCode) {
-                                notifyEnd(utteranceId);
-                            }
-                        });
-                    } catch (Exception ignored) {
-                        chineseAvailable = false;
-                    }
-                }
-                ttsReady = chineseAvailable;
-            });
-        } catch (Exception ignored) {
-            // 系统完全没有 TTS 服务：保持未就绪，页面走静默推进 / 原生实现兜底。
-            tts = null;
-            ttsReady = false;
-        }
-    }
-
     /**
      * 读取资产，把兼容层脚本插到 {@code <head>} 之后，再用
      * {@link WebView#loadDataWithBaseURL} 以原始 file:// 源加载。
@@ -269,7 +195,7 @@ public final class MainActivity extends Activity {
      * <p>注入顺序（严格早于页面内联 React 脚本）：
      * ① 把注入块源码转义后挂到 {@code window.__WENYAN_BOOTSTRAP__}；
      * ② {@code update-config.js}，须早于 {@code src/update.js} 读取
-     *    {@code window.__UPDATE_BASE__}。听读兼容层已停止注入。
+     *    {@code window.__UPDATE_BASE__}。
      *
      * <p>绝不使用 shouldInterceptRequest：部分 WebView 版本对 file:// 主文档不触发拦截。
      */
@@ -350,114 +276,6 @@ public final class MainActivity extends Activity {
             return out.toString("UTF-8");
         } finally {
             in.close();
-        }
-    }
-
-    /**
-     * 把播放结束（成功或失败）回传给页面，执行并清除 JS 侧回调，驱动下一段。
-     *
-     * @param utteranceId 由 tts-bridge.js 生成的朗读段 id
-     */
-    private void notifyEnd(String utteranceId) {
-        if (utteranceId == null) {
-            return;
-        }
-        final String id = sanitizeId(utteranceId);
-        // evaluateJavascript 必须在 UI 线程调用；UtteranceProgressListener 回调在 binder 线程。
-        runOnUiThread(() -> {
-            WebView web = webView;
-            if (web != null) {
-                try {
-                    web.evaluateJavascript(
-                            "window.__wenyanEnd && window.__wenyanEnd('" + id + "')", null);
-                } catch (Exception ignored) {
-                    // 页面已销毁时忽略，避免 onDestroy 竞态抛异常。
-                }
-            }
-        });
-    }
-
-    /**
-     * 仅保留安全字符，避免拼接进 JS 字符串字面量时发生注入。
-     *
-     * @param raw 原始 id
-     * @return 只含字母、数字、下划线、连字符的 id
-     */
-    private static String sanitizeId(String raw) {
-        StringBuilder builder = new StringBuilder(raw.length());
-        for (int i = 0; i < raw.length(); i++) {
-            char c = raw.charAt(i);
-            if ((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z')
-                    || (c >= '0' && c <= '9') || c == '_' || c == '-') {
-                builder.append(c);
-            }
-        }
-        return builder.length() == 0 ? "wy_unknown" : builder.toString();
-    }
-
-    /**
-     * 暴露给页面的原生中文语音合成接口。
-     *
-     * <p>{@code @JavascriptInterface} 方法运行在 WebView 的 JavaBridge 线程，
-     * 所有 TextToSpeech / WebView 操作都切回 UI 线程执行。
-     */
-    private final class TtsBridge {
-
-        /** 朗读一段文本；结束（或失败）后 Java 侧回调 window.__wenyanEnd(id)。 */
-        @JavascriptInterface
-        public void speak(String text, double rate, String id) {
-            final String content = text == null ? "" : text;
-            final float speechRate = (float) (!Double.isNaN(rate) && rate > 0 && rate <= 4
-                    ? rate : 1.0);
-            final String utteranceId = sanitizeId(id == null ? "wy_unknown" : id);
-
-            runOnUiThread(() -> {
-                TextToSpeech engine = tts;
-                if (!ttsReady || engine == null) {
-                    // 未就绪直接回调，避免朗读序列永久等待。
-                    notifyEnd(utteranceId);
-                    return;
-                }
-
-                boolean dispatched = false;
-                try {
-                    engine.setSpeechRate(speechRate);
-                    Bundle params = new Bundle();
-                    params.putInt(TextToSpeech.Engine.KEY_PARAM_STREAM,
-                            AudioManager.STREAM_MUSIC);
-                    params.putString(TextToSpeech.Engine.KEY_PARAM_UTTERANCE_ID,
-                            utteranceId);
-                    dispatched = engine.speak(content, TextToSpeech.QUEUE_FLUSH,
-                            params, utteranceId) == TextToSpeech.SUCCESS;
-                } catch (Exception ignored) {
-                    dispatched = false;
-                }
-
-                if (!dispatched) {
-                    notifyEnd(utteranceId);
-                }
-            });
-        }
-
-        /** 打断当前朗读；页面切换 / 停止按钮会调用 window.speechSynthesis.cancel()。 */
-        @JavascriptInterface
-        public void stop() {
-            runOnUiThread(() -> {
-                TextToSpeech engine = tts;
-                if (engine != null) {
-                    try {
-                        engine.stop();
-                    } catch (Exception ignored) {
-                        // 引擎已 shutdown 时忽略。
-                    }
-                }
-            });
-        }
-
-        /** @return TTS 是否已完成初始化且中文可用 */
-        @JavascriptInterface
-        public boolean ready() {
-            return ttsReady && tts != null;
         }
     }
 
@@ -918,21 +736,6 @@ public final class MainActivity extends Activity {
 
     @Override
     protected void onDestroy() {
-        TextToSpeech engine = tts;
-        tts = null;
-        ttsReady = false;
-        if (engine != null) {
-            try {
-                engine.stop();
-            } catch (Exception ignored) {
-                // 停止失败不阻塞销毁。
-            }
-            try {
-                engine.shutdown();
-            } catch (Exception ignored) {
-                // 释放失败不阻塞销毁。
-            }
-        }
         if (webView != null) {
             webView.destroy();
             webView = null;

@@ -14,7 +14,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   AUTO_NEXT_GAPS, KEYS, ROUND_SIZE, appTip, buildQuestion, buildRoundUnits,
-  categoryCount, computeStreak, dateKey, dueCountOf, filterByScope,
+  categoryCount, computeStreak, dailyTasks, dateKey, dueCountOf, filterByScope,
   fuzzyModernEquivalent, glossesTooClose, masteryStats, nextDue, nextReviewLabel,
   posGroups, saveJSON, senseMastery, senseUnitsOf, shortModern, shuffleArray,
   srsUpdate, unitsForFilter, useApp, wordsForFilter
@@ -23,6 +23,7 @@ import {
   AnswerBox, ChipRow, EmptyState, ExampleCard, Icon, PageTip, Segmented, WheelPicker
 } from './ui.jsx';
 import { SOUND_PACKS, getSoundPack, playAnswerSound, playPreview, soundPackLabel } from './sound.js';
+import { buildMicroQuiz, microQuizKinds } from './microQuiz.js';
 import { FlashPanel } from './pagesFlash.jsx';
 import { WordFullBrief } from './wordFull.jsx';
 
@@ -30,46 +31,50 @@ const EMPTY_STATS = { total: 0, full: 0, wrongAdded: 0, bySense: {} };
 /** 断点续学：记住本轮队列 / 游标 / 阶段，刷新或退出软件再进来接着答。 */
 const LEARN_STATE_KEY = 'byy_learn_state';
 
-/** 同类句判断微练习（复用干扰项排除逻辑，每题可回溯词条 / 义项 / 出处）。 */
+/** 判定后微练习：同类句 / 古今异义 / 词类活用 / 通假识别 / 特殊句式，全部源自本库真实数据。 */
 function MicroQuiz(props) {
   const [pick, setPick] = useState(-1);
+  const [kind, setKind] = useState('');
   const unit = props.unit;
   const index = props.index;
-  if (!unit || !index) return null;
-  const same = senseUnitsOf(unit.senseId, index).filter(function (u) {
-    return u.unitId !== unit.unitId && u.example && u.example.text && u.example.text !== unit.example.text;
-  });
-  if (!same.length) return null;
-  const truth = same[0];
-  const pool = index.allUnits.filter(function (u) {
-    return u.senseId !== unit.senseId && u.example && u.example.text
-      && u.example.text !== unit.example.text
-      && !glossesTooClose(u.sense.modern, unit.sense.modern);
-  });
-  const distractors = shuffleArray(pool).filter(function (u, i, arr) {
-    return arr.findIndex(function (x) { return x.example.text === u.example.text; }) === i;
-  }).slice(0, 1);
-  if (!distractors.length) return null;
-  const options = shuffleArray([truth].concat(distractors));
+  const kinds = microQuizKinds(unit, index);
+  const activeKind = kinds.some(function (k) { return k.key === kind; })
+    ? kind : (kinds[0] ? kinds[0].key : '');
+  const quiz = buildMicroQuiz(unit, index, activeKind);
+
+  useEffect(function () { setPick(-1); }, [unit && unit.unitId, activeKind]);
+
+  if (!quiz) return null;
   return (
     <div className="microQuizBox">
-      <h4>同类句判断 · 微练习</h4>
-      <p>下列哪一句中的「{unit.word.char}」也表「{shortModern(unit.sense.modern)}」？</p>
+      <div className="microQuizHead">
+        <h4>{quiz.label} · 微练习</h4>
+        {kinds.length > 1 ? (
+          <div className="microQuizTabs">
+            {kinds.map(function (k) {
+              return (
+                <button key={k.key}
+                  className={'microQuizTab byy-tap' + (k.key === activeKind ? ' on' : '')}
+                  onClick={function () { setKind(k.key); }}>{k.label}</button>
+              );
+            })}
+          </div>
+        ) : null}
+      </div>
+      <p>{quiz.prompt}</p>
       <div className="microQuizOpts">
-        {options.map(function (u, i) {
-          const isTruth = u.unitId === truth.unitId;
-          const cls = pick < 0 ? '' : (isTruth ? 'right' : (pick === i ? 'wrong' : ''));
+        {quiz.options.map(function (opt, i) {
+          const cls = pick < 0 ? '' : (opt.ok ? 'right' : (pick === i ? 'wrong' : ''));
           return (
-            <button key={u.unitId} className={'microQuizOpt byy-tap ' + cls} onClick={function () { setPick(i); }}>
-              <b>{String.fromCharCode(65 + i)}</b> {u.example.text}
+            <button key={i} className={'microQuizOpt byy-tap ' + cls} onClick={function () { setPick(i); }}>
+              <b>{String.fromCharCode(65 + i)}</b> {opt.label}
             </button>
           );
         })}
       </div>
       {pick >= 0 ? (
         <p className="microQuizResult" role="status" aria-live="polite">
-          {options[pick].unitId === truth.unitId ? '✓ 判断正确' : '✕ 再看出处与义项'} ·
-          正确项「{truth.word.char}」→ {truth.sense.gloss}（{truth.example.source || '未标注出处'}）
+          {quiz.options[pick].ok ? '✓ 判断正确' : '✕ 再看出处与义译'} · {quiz.trace}
         </p>
       ) : null}
     </div>
@@ -111,6 +116,11 @@ export function LearnPage(props) {
   const [stats, setStats] = useState(EMPTY_STATS);
   const [fuzzyHint, setFuzzyHint] = useState('');
   const [rejudged, setRejudged] = useState(false);
+  const [todayStarted, setTodayStarted] = useState(false);
+
+  const todayTask = useMemo(function () {
+    return dailyTasks(app.studyLog, app.srs, app.index, Date.now(), !!app.settings.srsOn);
+  }, [app.studyLog, app.srs, app.index, app.settings.srsOn]);
 
   const queueRef = useRef([]);
   const poolEmptyRef = useRef(false);
@@ -122,6 +132,21 @@ export function LearnPage(props) {
 
   useEffect(function () { queueRef.current = queue; }, [queue]);
   useEffect(function () { cursorRef.current = cursor; }, [cursor]);
+
+  // 软键盘高度变化时（visualViewport.resize）再把当前填空输入滚到可视区中央，
+  // 兼容不同安卓 WebView 输入键盘弹起时机；不支持 visualViewport 时已有 onFocus 兜底。
+  useEffect(function () {
+    const vv = window.visualViewport;
+    if (!vv || !vv.addEventListener || phase !== 'Q2' || app.settings.q2Mode !== 'fill') return undefined;
+    function onViewportResize() {
+      const el = document.activeElement;
+      if (el && el.classList && el.classList.contains('fillInput')) {
+        try { el.scrollIntoView({ block: 'center', behavior: 'auto' }); } catch (e) { /* 忽略 */ }
+      }
+    }
+    vv.addEventListener('resize', onViewportResize);
+    return function () { vv.removeEventListener('resize', onViewportResize); };
+  }, [phase, app.settings.q2Mode]);
 
   /** 当前「词库 + 词性」筛选下的原始练习池。
    *  实词 / 虚词走词库索引；「错词」把错词本里的错题直接汇编成练习池，
@@ -233,14 +258,40 @@ export function LearnPage(props) {
         return u ? { unit: u, question: buildQuestion(u, app.index, difficulty) } : null;
       });
       if (restored.some(function (x) { return !x; })) return;
+      const savedPhase = ['Q1', 'Q2', 'DONE'].indexOf(saved.phase) >= 0 ? saved.phase : 'Q1';
+      const askCompOn = app.settings.askComp !== false;
+      // 已答完（DONE）时强退重开：不把用户停回刚答那句的解析页，
+      // 而是续到下一题；队尾则进入小结。这样「答过短时间内不重复」跨退出也成立。
+      let nextCursor = cur;
+      let nextPhase = savedPhase;
+      if (savedPhase === 'DONE') {
+        if (cur + 1 < restored.length) {
+          nextCursor = cur + 1;
+          nextPhase = askCompOn ? 'Q1' : 'Q2';
+        } else {
+          nextPhase = 'SUMMARY';
+        }
+      } else {
+        // 断点续学必须与当前「考句中成分」开关一致：关时不得停在已隐藏的 Q1（否则空白无题），
+        // 开时若尚未作答 Q1 则应回到 Q1，避免跳过成分判定。
+        nextPhase = savedPhase === 'Q1' && !askCompOn ? 'Q2'
+          : (savedPhase === 'Q2' && askCompOn && !result ? 'Q1' : savedPhase);
+      }
       setQueue(restored);
       queueRef.current = restored;
-      setCursor(cur);
-      cursorRef.current = cur;
-      setPhase(['Q1', 'Q2', 'DONE'].indexOf(saved.phase) >= 0 ? saved.phase : 'Q1');
+      setCursor(nextCursor);
+      cursorRef.current = nextCursor;
+      setPhase(nextPhase);
     } catch (e) { /* 快照损坏则走正常组题，不阻塞学习 */ }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // 一致性兜底：关闭「考句中成分」时绝不允许停留在已隐藏的 Q1，避免任何路径出现空白题面。
+  useEffect(function () {
+    if (!standalone && !app.nav.reviewUnits && phase === 'Q1' && app.settings.askComp === false) {
+      setPhase('Q2');
+    }
+  }, [phase, app.settings.askComp, standalone, app.nav.reviewUnits]);
 
   useEffect(function () {
     if (!restoredRef.current || standalone || app.nav.reviewUnits) return;
@@ -810,8 +861,9 @@ export function LearnPage(props) {
               onChange={function (e) { setFillText(e.target.value); }}
               onKeyDown={function (e) { if (e.key === 'Enter') handleFillSubmit(); }}
               onFocus={function (e) {
-                // 手机软键盘弹出时把输入框滚到视口中央，避免被键盘遮挡
-                try { e.target.scrollIntoView({ block: 'center', behavior: 'smooth' }); } catch (err) { /* 忽略 */ }
+                // 手机软键盘弹出时把输入框滚到视口中央，避免被键盘遮挡；尊重减少动效设置
+                const reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+                try { e.target.scrollIntoView({ block: 'center', behavior: reduce ? 'auto' : 'smooth' }); } catch (err) { /* 忽略 */ }
               }}
               placeholder="输入该义项的现代义译"
             />
@@ -956,6 +1008,66 @@ export function LearnPage(props) {
     );
   }
 
+  /** 首屏「今日任务」主卡片：新词 / 待温习 / 错词 / 预计用时；开始后收成细条不占屏。 */
+  function renderTodayTask() {
+    if (standalone) return null;
+    const wrong = Array.isArray(app.wrongItems) ? app.wrongItems.length : 0;
+    const newLearn = Number(todayTask.newLearn || 0);
+    const dueReview = Number(todayTask.dueReview || 0);
+    const doneToday = Number(todayTask.todayDone || 0);
+    const estimate = Math.max(1, Math.ceil((newLearn + dueReview) * 0.5));
+    const complete = todayTask.total > 0 && doneToday >= todayTask.total;
+
+    function scrollToQuestion() {
+      setTodayStarted(true);
+      const q = document.querySelector('.questionBlock');
+      if (q && q.scrollIntoView) {
+        const reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        q.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' });
+      }
+    }
+
+    if (todayStarted) {
+      return (
+        <div className="todayTaskBar">
+          <span>今日已答 <b>{doneToday}</b> 题 · 错词 <b>{wrong}</b> 条</span>
+          <button className="smallBtn" onClick={function () { setTodayStarted(false); }}>今日任务</button>
+        </div>
+      );
+    }
+
+    return (
+      <section className="todayTaskCard" aria-label="今日任务">
+        <div className="todayTaskHead">
+          <h2><Icon name="flame" size={17} /> {complete ? '今日任务已完成' : '今日任务'}</h2>
+          <span className="todayTaskProgress">{doneToday} / {todayTask.total || 0} 题</span>
+        </div>
+        {complete ? <p className="todayTaskDone">今天的目标已达成，可以复盘错词或继续加练。</p> : null}
+        <div className="todayTaskGrid">
+          <div><b>{newLearn}</b><span>今日新词</span></div>
+          <div><b>{dueReview}</b><span>待温习</span></div>
+          <div><b>{wrong}</b><span>错词</span></div>
+          <div><b>约 {estimate} 分钟</b><span>预计用时</span></div>
+        </div>
+        <div className="todayTaskActions">
+          {complete ? (
+            <React.Fragment>
+              <button className="primary byy-tap" onClick={function () {
+                setTodayStarted(true);
+                changeCategory('错词');
+              }}><Icon name="learn" size={15} /> 复盘错词</button>
+              <button className="navBtn byy-tap" onClick={scrollToQuestion}>继续加练</button>
+            </React.Fragment>
+          ) : (
+            <button className="primary byy-tap" onClick={scrollToQuestion}>
+              <Icon name="learn" size={16} /> 开始学习
+            </button>
+          )}
+        </div>
+      </section>
+    );
+  }
+
   return (
     <section className={'learnPage' + (standalone ? ' learnPageReview' : '')}>
       {standalone ? renderReviewHeader() : <PageTip id="learn" autoCloseMs={3000} />}
@@ -972,6 +1084,7 @@ export function LearnPage(props) {
           独立温习界面里全部隐藏——温习只做题，界面更聚焦（背群英同款）。 */}
       {!standalone ? (
         <React.Fragment>
+          {renderTodayTask()}
           <div className="learnTop">
             <Segmented
               options={[

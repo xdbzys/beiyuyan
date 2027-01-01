@@ -74,7 +74,6 @@ for required in "${BT}/aapt2" "${BT}/d8" "${BT}/zipalign" \
                 "${PROJECT_DIR}/res/values/strings.xml" \
                 "${PROJECT_DIR}/src/com/beiyuyan/wenyan/MainActivity.java" \
                 "${PROJECT_DIR}/gen-launcher-icons.py" \
-                "${PROJECT_DIR}/assets/tts-bridge.js" \
                 "${UPDATE_CONFIG_JS}"; do
     if [ ! -f "${required}" ]; then
         echo "缺少必需文件: ${required}" >&2
@@ -92,8 +91,8 @@ if ! cmp -s "${SOURCE_HTML}" "${PROJECT_DIR}/assets/index.html"; then
     exit 1
 fi
 echo "  assets/index.html 与成品 HTML 逐字节一致"
-echo "  assets/tts-bridge.js: $(wc -c < "${PROJECT_DIR}/assets/tts-bridge.js") 字节"
 echo "  assets/update-config.js: $(wc -c < "${UPDATE_CONFIG_JS}") 字节"
+echo "  听读 / 语音合成资产与桥接：已彻底移除（0 项）"
 
 echo "==> [2/9] 生成各密度 launcher 图标（Pillow 缩放，主字「雁」，无外链图片）"
 python3 "${PROJECT_DIR}/gen-launcher-icons.py"

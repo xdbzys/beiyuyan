@@ -124,7 +124,9 @@ t('全局设计令牌 --byy-* 与字号缩放 / 安全区 / 热区齐备', () =>
 });
 t('三步新手引导可跳过且写入 byy_onboarding_v1', () => {
   assert.ok(onboarding.includes("ONBOARDING_KEY = 'byy_onboarding_v1'"));
-  assert.equal((onboarding.match(/title: '/g) || []).length, 3);
+  const tips = read('src/constants/tips.js');
+  assert.ok(tips.includes('ONBOARDING_STEPS'));
+  assert.equal((tips.match(/title: '/g) || []).length, 3);
   assert.ok(onboarding.includes('跳过（不再提示）'));
   assert.ok(read('src/main.jsx').includes('<Onboarding />'));
 });

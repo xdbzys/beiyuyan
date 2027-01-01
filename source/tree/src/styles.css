@@ -1467,3 +1467,33 @@ body { font-size: calc(var(--byy-font-md) * var(--byy-font-scale)); }
   font-size:calc(var(--byy-font-sm) * var(--byy-font-scale));line-height:1.7}
 .longPressAlt{margin-left:auto}
 .exampleLongPress{user-select:none;-webkit-touch-callout:none}
+
+/* ===== 首屏今日任务主卡片（主按钮聚焦，开始后收成细条不占屏） ===== */
+.todayTaskCard{padding:var(--byy-space-4);margin-bottom:var(--byy-space-3);border-radius:var(--byy-radius-lg);
+  background:var(--byy-surface);border:1px solid var(--byy-border);box-shadow:var(--byy-shadow-2);min-width:0}
+.todayTaskHead{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.todayTaskHead h2{margin:0;display:flex;align-items:center;gap:6px;color:var(--byy-text);
+  font-size:calc(var(--byy-font-lg) * var(--byy-font-scale))}
+.todayTaskHead h2 svg{color:var(--byy-primary)}
+.todayTaskProgress{color:var(--byy-text-muted);font-size:calc(var(--byy-font-xs) * var(--byy-font-scale))}
+.todayTaskDone{margin:6px 0 0;color:var(--byy-success);font-size:calc(var(--byy-font-sm) * var(--byy-font-scale))}
+.todayTaskGrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin:10px 0}
+.todayTaskGrid > div{display:grid;gap:2px;justify-items:center;padding:8px 4px;border-radius:var(--byy-radius-sm);
+  background:var(--byy-surface-2);border:1px solid var(--byy-border-light);min-width:0}
+.todayTaskGrid b{font-size:calc(var(--byy-font-md) * var(--byy-font-scale));color:var(--byy-primary);white-space:nowrap}
+.todayTaskGrid span{font-size:calc(var(--byy-font-xs) * var(--byy-font-scale));color:var(--byy-text-muted);white-space:nowrap}
+.todayTaskActions{display:flex;gap:8px;flex-wrap:wrap}
+.todayTaskActions button{flex:1;min-width:120px}
+.todayTaskBar{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;
+  padding:6px var(--byy-space-3);margin-bottom:var(--byy-space-3);border-radius:var(--byy-radius-sm);
+  background:var(--byy-surface-2);border:1px solid var(--byy-border-light);
+  color:var(--byy-text-muted);font-size:calc(var(--byy-font-xs) * var(--byy-font-scale))}
+@media (max-width:360px){.todayTaskGrid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.wrongPageMore{display:grid;place-items:center;margin-top:var(--byy-space-4)}
+.wrongPageMore button{min-height:44px}
+.microQuizHead{display:grid;gap:6px}
+.microQuizTabs{display:flex;flex-wrap:wrap;gap:6px}
+.microQuizTab{min-height:44px;padding:0 10px;border-radius:999px;border:1px solid var(--byy-border);
+  background:var(--byy-surface-2);color:var(--byy-text-muted);
+  font-size:calc(var(--byy-font-xs) * var(--byy-font-scale));font-weight:600;cursor:pointer}
+.microQuizTab.on{border-color:var(--byy-primary);background:var(--byy-primary-weak);color:var(--byy-primary)}

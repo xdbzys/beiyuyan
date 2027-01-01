@@ -38,9 +38,9 @@
     },
     {
       "path": "android/build-apk.sh",
-      "size": 9949,
+      "size": 9881,
       "text": true,
-      "lines": 222
+      "lines": 221
     },
     {
       "path": "android/gen-launcher-icons.py",
@@ -110,9 +110,9 @@
     },
     {
       "path": "scripts/gen-manifests.mjs",
-      "size": 24948,
+      "size": 27414,
       "text": true,
-      "lines": 533
+      "lines": 582
     },
     {
       "path": "scripts/pack-source.py",
@@ -128,9 +128,9 @@
     },
     {
       "path": "scripts/release-gate.mjs",
-      "size": 5703,
+      "size": 6444,
       "text": true,
-      "lines": 107
+      "lines": 115
     },
     {
       "path": "scripts/sync-site.py",
@@ -157,16 +157,22 @@
       "lines": 323
     },
     {
-      "path": "src/onboarding.jsx",
-      "size": 2308,
+      "path": "src/microQuiz.js",
+      "size": 8722,
       "text": true,
-      "lines": 72
+      "lines": 214
+    },
+    {
+      "path": "src/onboarding.jsx",
+      "size": 1822,
+      "text": true,
+      "lines": 57
     },
     {
       "path": "src/pagesExtra.jsx",
-      "size": 35922,
+      "size": 36026,
       "text": true,
-      "lines": 676
+      "lines": 681
     },
     {
       "path": "src/pagesFlash.jsx",
@@ -176,15 +182,15 @@
     },
     {
       "path": "src/pagesLearn.jsx",
-      "size": 63035,
+      "size": 68201,
       "text": true,
-      "lines": 1312
+      "lines": 1425
     },
     {
       "path": "src/pagesLibrary.jsx",
-      "size": 49257,
+      "size": 50112,
       "text": true,
-      "lines": 1057
+      "lines": 1072
     },
     {
       "path": "src/sound.js",
@@ -194,21 +200,21 @@
     },
     {
       "path": "src/styles.css",
-      "size": 94084,
+      "size": 96611,
       "text": true,
-      "lines": 1469
+      "lines": 1499
     },
     {
       "path": "src/ui.jsx",
-      "size": 38792,
+      "size": 38534,
       "text": true,
-      "lines": 868
+      "lines": 863
     },
     {
       "path": "src/update.js",
-      "size": 51795,
+      "size": 52620,
       "text": true,
-      "lines": 1088
+      "lines": 1098
     },
     {
       "path": "src/wordFull.jsx",
@@ -296,13 +302,13 @@
     },
     {
       "path": "tests/p0-hardening-check.mjs",
-      "size": 6997,
+      "size": 7085,
       "text": true,
-      "lines": 145
+      "lines": 147
     },
     {
       "path": "tests/p1p2-browser-check.mjs",
-      "size": 10651,
+      "size": 10853,
       "text": true,
       "lines": 168
     },
@@ -386,7 +392,7 @@
     },
     {
       "path": "tests/v17-check.mjs",
-      "size": 9538,
+      "size": 9544,
       "text": true,
       "lines": 181
     },
@@ -464,21 +470,21 @@
     },
     {
       "path": "android/assets/index.html",
-      "size": 1071764,
+      "size": 1084456,
       "text": true,
       "lines": 102
-    },
-    {
-      "path": "android/assets/tts-bridge.js",
-      "size": 6212,
-      "text": true,
-      "lines": 186
     },
     {
       "path": "android/assets/update-config.js",
       "size": 63,
       "text": true,
       "lines": 1
+    },
+    {
+      "path": "src/constants/tips.js",
+      "size": 2209,
+      "text": true,
+      "lines": 45
     },
     {
       "path": "src/data/curriculum.js",
@@ -584,9 +590,9 @@
     },
     {
       "path": "android/src/com/beiyuyan/wenyan/MainActivity.java",
-      "size": 41337,
+      "size": 33272,
       "text": true,
-      "lines": 942
+      "lines": 745
     }
   ],
   "zip": "beiyuyan-source.zip"

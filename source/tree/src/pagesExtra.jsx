@@ -11,8 +11,9 @@ import {
   patternUnit, syntaxPatterns, useApp, weeklyReport, weeklyReportText, words
 } from './core.js';
 import {
-  ChipRow, EmptyState, ExampleCard, Icon, PageTip, ProgressBar, Segmented, SettingsRow, WordCard
+  ChipRow, EmptyState, ErrorState, ExampleCard, Icon, PageTip, ProgressBar, Segmented, SettingsRow, WordCard
 } from './ui.jsx';
+import { ERROR_TEXT, TIP_COPY } from './constants/tips.js';
 import {
   APP_VERSION, APP_VERSION_CODE, PACKAGE_NAME, PRIVACY_URL,
   RELEASE_NOTES, SITE_URL, WEB_APP_URL, openExternal
@@ -277,7 +278,7 @@ export function MePage() {
     try {
       const data = JSON.parse(backupText);
       if (!data || data.app !== 'wenyan_recite') {
-        appTip('备份内容不是本应用的 JSON，未执行恢复', '数据恢复');
+        appTip(ERROR_TEXT.backupInvalid, '数据恢复');
         return;
       }
       if (data.progress && typeof data.progress === 'object') app.setProgress(data.progress);
@@ -290,7 +291,7 @@ export function MePage() {
       if (data.srs && typeof data.srs === 'object') app.setSrs(data.srs);
       appTip('备份已恢复，设置与进度已更新', '数据恢复');
     } catch (e) {
-      appTip('JSON 解析失败，请检查备份文本是否完整', '数据恢复');
+      appTip(ERROR_TEXT.backupBroken, '数据恢复');
     }
   }
 
@@ -315,7 +316,7 @@ export function MePage() {
       {migratedTip ? (
         <div className="pageTip inlineTip" role="status">
           <Icon name="info" size={16} />
-          <span>检测到旧数据，已兼容迁移；建议导出备份码。</span>
+          <span>{TIP_COPY.backupMigrated}</span>
           <button className="tipLink" onClick={exportBackup}>导出备份</button>
           <button className="tipClose" aria-label="关闭提示" onClick={function () {
             setMigratedTip(false);
@@ -580,6 +581,10 @@ export function MePage() {
             <span className="ic"><Icon name="info" size={16} /></span>
             {update.status === 'available' ? '有可用更新' : (update.message || '尚未检查更新')}
           </div>
+          {update.status === 'failed' && !update.checking ? (
+            <ErrorState kind="update" desc={update.message || ERROR_TEXT.manifestInvalid}
+              onRetry={update.check} />
+          ) : null}
           {apkInfo && apkInfo.hasUpdate && !dismissed ? (
             <div className="updateCardBody">
               <p className="updateNewVersion">发现新版本 v{apkInfo.version}</p>
@@ -593,7 +598,7 @@ export function MePage() {
               </div>
               <p className="updateMeta">新包约 {apkSizeMb} MB · Android {androidLabel}+</p>
               {apkInfo.usable === false ? (
-                <p className="hintTip">安装包尚未就绪，请稍后重试或前往官网下载。</p>
+                <p className="hintTip">{ERROR_TEXT.notReady}</p>
               ) : null}
               <div className="updateBtns">
                 <button
@@ -620,14 +625,14 @@ export function MePage() {
               ) : null}
               {update.downloadStatus === 'verify_failed' ? (
                 <p className="hintTip">
-                  安装包校验失败，已切换备用源重试；仍失败请前往官网下载。
+                  {ERROR_TEXT.verifyFailed}
                   <button className="linkBtn" onClick={function () { if (update.applyUpdate) update.applyUpdate(); }}>重试</button>
                   <button className="linkBtn" onClick={function () { if (update.goDownload) update.goDownload(); }}>官网</button>
                 </p>
               ) : null}
               {update.downloadStatus === 'error' ? (
                 <p className="hintTip">
-                  软件内下载失败，可<button className="linkBtn" onClick={function () { if (update.applyUpdate) update.applyUpdate(); }}>重试</button>
+                  {ERROR_TEXT.downloadFailed.split('，')[0]}，可<button className="linkBtn" onClick={function () { if (update.applyUpdate) update.applyUpdate(); }}>重试</button>
                   或<button className="linkBtn" onClick={function () { if (update.goDownload) update.goDownload(); }}>前往下载页</button>手动获取。
                 </p>
               ) : null}

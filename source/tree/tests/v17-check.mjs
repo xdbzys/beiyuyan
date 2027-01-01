@@ -141,7 +141,7 @@ try {
     groupTitles: Array.from(document.querySelectorAll('.posGroup .sectionTitle')).length,
     cards: document.querySelectorAll('.wordCardItem').length
   }));
-  check('词库页恰有实词 / 虚词 / 错词三个板块', lib.boards.length === 3 && /错词本/.test(lib.boards.join(' ')), lib.boards.join(' | '));
+  check('词库页恰有实词 / 虚词 / 错词三个板块', lib.boards.length === 3 && /错词(本|库)/.test(lib.boards.join(' ')), lib.boards.join(' | '));
   check('不再按词性分组显示', lib.groupTitles === 0, '分组标题=' + lib.groupTitles);
   check('实词板块列出词条', lib.cards > 100, '词条卡=' + lib.cards);
 

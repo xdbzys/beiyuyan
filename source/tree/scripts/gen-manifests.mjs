@@ -3,9 +3,9 @@
  * 《背文雁》版本清单生成器（Node ESM，零第三方依赖）。
  *
  * 产出：
- *   deploy/version.json          18 键（16 必填 + 2 选填）—— APK 客户端读取
- *   deploy/app-update.json      20 键（17 必填 + 3 选填）—— 网页版读取
- *   deploy/app/app-update.json  20 键等价副本，相对路径按 /app/ 基准重写
+ *   deploy/version.json          24 键（16 必填 + 8 选填）—— APK 客户端读取
+ *   deploy/app-update.json      26 键（17 必填 + 9 选填）—— 网页版读取
+ *   deploy/app/app-update.json  26 键等价副本，相对路径按 /app/ 基准重写
  *   deploy/背文雁.apk           由 /workspace/背文雁.apk 复制
  *   deploy/app/index.html.gz    webGzUrl 选填加速源
  *
@@ -33,28 +33,38 @@ const SITE_INDEX = path.join(DEPLOY, 'index.html');
 
 const PRODUCT = '\u80cc\u8bed\u96c1';
 const PACKAGE_NAME = 'com.beiyuyan.wenyan';
-const VERSION = '1.19.0';
-const VERSION_CODE = 136;
+const VERSION = '1.20.0';
+const VERSION_CODE = 137;
 const MIN_VERSION_CODE = 100;
-const RELEASE_DATE = '2026-12-27';
+const RELEASE_DATE = '2027-01-01';
 const MIN_SDK = 21;
 
 // 用户可见的更新日志只写功能变化：新增 / 调整 / 删除 / 修复。
 // 打包、发布、同步、校验、签名、脚本、构建号等幕后操作一律不写进来。
 // RELEASE_HISTORY 与 src/update.js 的 RELEASE_NOTES 同源，改动时两处一起改。
 const CURRENT_NOTES = [
-  '修复 · 预发布态清单不再误走软件内下载，改为打开官网下载页并提示安装包尚未就绪；网页版采用独立已应用版本码判断更新，避免反复提示',
-  '修复 · 筛选条件无匹配例句时显示明确空态与「重置筛选」按钮，不再静默改用全库题目',
-  '完善 · 软件内下载安装包增加 SHA-256 与大小校验，失败自动切换备用源，通过后才调起安装器；手动检查按失败原因区分提示',
-  '新增 · 首次启动三步引导可跳过且不再提示；新增全局字号倍率令牌与移动端热区、安全区适配',
-  '删除 · 下线未使用的听读底层桥接与残留样式，学习进度、错词本与设置均原样保留'
+  '新增 · 背诵页首屏「今日任务」主卡片，展示今日新词、待温习、错词与预计用时；完成后可复盘错词或继续加练',
+  '新增 · 判定后微练习扩展为同类句判断、古今异义、词类活用、通假识别、特殊句式五类，可随时切换',
+  '完善 · 错词本超过 100 条时分批加载，长列表不再卡顿；更新检查失败与备份恢复失败统一提示并支持重试',
+  '完善 · 新手引导、页内提示与错误提示文案集中统一；填空输入时软键盘弹出自动滚动到可视区',
+  '修复 · 关闭「考句中成分」后断点续学不再停在空白题面；答完退出重开自动续到下一题，刚答过的句子在冷却期内不重复出现'
 ];
-const CHANGELOG = ['v' + VERSION + ' 更新链路加固、下载校验、空态与新手引导']
+const CHANGELOG = ['v' + VERSION + ' 今日任务、五类微练习与断点续学修复']
   .concat(CURRENT_NOTES).join('\n');
 
 /** 官网「更新日志」区块用的历史记录，最新在前。 */
 const RELEASE_HISTORY = [
   { version: 'v' + VERSION, items: CURRENT_NOTES },
+  {
+    version: 'v1.19.0',
+    items: [
+      '修复 · 预发布态清单不再误走软件内下载，改为打开官网下载页并提示安装包尚未就绪；网页版采用独立已应用版本码判断更新，避免反复提示',
+      '修复 · 筛选条件无匹配例句时显示明确空态与「重置筛选」按钮，不再静默改用全库题目',
+      '完善 · 软件内下载安装包增加 SHA-256 与大小校验，失败自动切换备用源，通过后才调起安装器；手动检查按失败原因区分提示',
+      '新增 · 首次启动三步引导可跳过且不再提示；新增全局字号倍率令牌与移动端热区、安全区适配',
+      '删除 · 下线未使用的听读底层桥接与残留样式，学习进度、错词本与设置均原样保留'
+    ]
+  },
   {
     version: 'v1.17.0',
     items: [
@@ -188,7 +198,7 @@ const RELEASE_HISTORY = [
 const DEV_NOTES = '更新由用户手动确认，功能变更以 changelog 为准。';
 
 
-/** 字段类型表：int 为 Number.isInteger，string 为 typeof string。 */
+/** 字段类型表：int 为 Number.isInteger，string 为 typeof string，bool 为 typeof boolean。 */
 const FIELD_TYPES = Object.freeze({
   product: 'string',
   packageName: 'string',
@@ -209,18 +219,30 @@ const FIELD_TYPES = Object.freeze({
   apkSha256: 'string',
   changelog: 'string',
   devNotes: 'string',
-  webHtmlUrl: 'string'
+  webHtmlUrl: 'string',
+  // 灰度 / 渠道可选扩展字段：旧客户端一概忽略，不影响原有双通道更新协议。
+  minSupportedVersion: 'string',
+  forceUpdate: 'bool',
+  publishedAt: 'string',
+  channel: 'string',
+  rollout: 'int',
+  manifestVersion: 'int'
 });
 
-/** version.json 的 18 个键（#1–#18）。 */
+/** 可选扩展字段（旧客户端可忽略）。 */
+const OPTIONAL_EXTRA_FIELDS = Object.freeze([
+  'minSupportedVersion', 'forceUpdate', 'publishedAt', 'channel', 'rollout', 'manifestVersion'
+]);
+
+/** version.json 的 24 个键（16 必填 + 8 选填）。 */
 const VERSION_FIELDS = Object.freeze([
   'product', 'packageName', 'version', 'versionCode', 'apkVersion',
   'apkVersionCode', 'webVersion', 'webVersionCode', 'minVersionCode',
   'releaseDate', 'minSdk', 'webUrl', 'webGzUrl', 'apkUrl', 'apkUrlCdn',
   'apkSize', 'apkSha256', 'changelog'
-]);
+].concat(OPTIONAL_EXTRA_FIELDS));
 
-/** app-update.json 的 20 个键（#1–#18 + devNotes + webHtmlUrl）。 */
+/** app-update.json 的 26 个键（17 必填 + 9 选填）。 */
 const APP_UPDATE_FIELDS = Object.freeze(
   VERSION_FIELDS.concat(['devNotes', 'webHtmlUrl'])
 );
@@ -228,12 +250,13 @@ const APP_UPDATE_FIELDS = Object.freeze(
 /** 两份清单各自的必填键。 */
 const VERSION_REQUIRED = Object.freeze(
   VERSION_FIELDS.filter(function (key) {
-    return key !== 'webGzUrl' && key !== 'apkUrlCdn';
+    return key !== 'webGzUrl' && key !== 'apkUrlCdn' && OPTIONAL_EXTRA_FIELDS.indexOf(key) < 0;
   })
 );
 const APP_UPDATE_REQUIRED = Object.freeze(
   APP_UPDATE_FIELDS.filter(function (key) {
-    return key !== 'webGzUrl' && key !== 'apkUrlCdn' && key !== 'devNotes';
+    return key !== 'webGzUrl' && key !== 'apkUrlCdn' && key !== 'devNotes'
+      && OPTIONAL_EXTRA_FIELDS.indexOf(key) < 0;
   })
 );
 
@@ -285,7 +308,27 @@ function validateManifest(manifest, label, fields, required) {
     if (type === 'int' && !Number.isInteger(value)) {
       throw new Error(label + '.' + key + ' 选填字段类型错误');
     }
+    if (type === 'bool' && typeof value !== 'boolean') {
+      throw new Error(label + '.' + key + ' 选填字段类型错误');
+    }
   });
+
+  // 扩展字段的取值范围与兼容性约束。
+  if (manifest.forceUpdate !== false) {
+    throw new Error(label + '.forceUpdate 本产品恒为 false，禁止强制升级');
+  }
+  if (!(manifest.rollout >= 0 && manifest.rollout <= 100)) {
+    throw new Error(label + '.rollout 必须是 0~100 的百分比');
+  }
+  if (manifest.manifestVersion < 1) {
+    throw new Error(label + '.manifestVersion 必须 >= 1');
+  }
+  if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(Z|[+-]\d{2}:\d{2})$/.test(manifest.publishedAt)) {
+    throw new Error(label + '.publishedAt 必须是 ISO 8601 时间');
+  }
+  if (!manifest.channel || !manifest.minSupportedVersion) {
+    throw new Error(label + '.channel / minSupportedVersion 不得为空');
+  }
 
   // 五处版本号一致：清单内三处 + changelog 首行 + AndroidManifest versionName（后面单独校验）。
   if (manifest.version !== VERSION || manifest.apkVersion !== VERSION || manifest.webVersion !== VERSION) {
@@ -450,7 +493,13 @@ function main() {
     apkUrlCdn: '',
     apkSize: apkSize,
     apkSha256: apkSha256,
-    changelog: CHANGELOG
+    changelog: CHANGELOG,
+    minSupportedVersion: '1.0.0',
+    forceUpdate: false,
+    publishedAt: RELEASE_DATE + 'T00:00:00+08:00',
+    channel: 'stable',
+    rollout: 100,
+    manifestVersion: 1
   };
   const rootAppUpdate = Object.assign({}, base, {
     devNotes: DEV_NOTES,
