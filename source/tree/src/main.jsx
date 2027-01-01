@@ -18,7 +18,8 @@ import {
   sources, syntaxPatterns, words
 } from './core.js';
 import { useUpdateCheck } from './update.js';
-import { ConfirmLayer, TabBar, TipLayer, TopBar, UpdateDoneNotice, UpdateSplash } from './ui.jsx';
+import { ConfirmLayer, PageTip, TabBar, TipLayer, TopBar, UpdateDoneNotice, UpdateSplash } from './ui.jsx';
+import { Onboarding } from './onboarding.jsx';
 import { LearnPage } from './pagesLearn.jsx';
 import { LibraryPage, TextPage, WrongPage } from './pagesLibrary.jsx';
 import { MePage, PatternPage } from './pagesExtra.jsx';
@@ -108,6 +109,14 @@ function App() {
       meta.setAttribute('content', theme === 'dark' ? '#0f172a' : (theme === 'eye' ? '#dcecdd' : '#3b82f6'));
     }
   }, [settings.theme]);
+
+  // 字号倍率：通过全局 CSS 变量 --byy-font-scale 生效，并记入设置持久化。
+  useEffect(function () {
+    const scale = Number(settings.fontScale);
+    const value = Number.isFinite(scale) && scale >= 0.85 && scale <= 1.25 ? scale : 1;
+    document.documentElement.style.setProperty('--byy-font-scale', String(value));
+    try { window.localStorage.setItem('byy_font_scale', String(value)); } catch (e) { /* 忽略 */ }
+  }, [settings.fontScale]);
 
   /** 设置与导航都用「补丁合并」，避免调用方传部分字段时覆盖其余状态。 */
   function patchSettings(patch) {
@@ -284,6 +293,9 @@ function App() {
         <ConfirmLayer state={confirmState} onClose={function () { setConfirmState(null); }} />
         <UpdateDoneNotice />
         <UpdateSplash />
+        {(update.applyResult === 'ready' || update.downloadStatus === 'ready')
+          ? <PageTip id="update" text="新版本已就绪，下次启动生效。" autoCloseMs={6000} /> : null}
+        <Onboarding />
       </div>
     </AppContext.Provider>
   );

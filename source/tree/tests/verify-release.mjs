@@ -52,21 +52,31 @@ record('通道 B：apkVersionCode > 本机 或 本机 < minVersionCode 判定更
   && /minVersionCode/.test(src)
   && /APK_SHA256_RE\.test\(sha\)/.test(src),
   'usable 需 apkSize>0 且 apkSha256 为 64 位小写 hex');
-record('通道 A：版本闸门（webVersionCode 更高 + 正文含目标版本）',
-  /remoteCode > APP_VERSION_CODE && want !== APP_VERSION/.test(src)
+record('P0-1 预发布态禁止应用内下载并降级到官网',
+  /isFileProtocol\(\) && state\.apk && state\.apk\.hasUpdate\)/.test(src)
+  && /if \(!info\.usable\)/.test(src)
+  && /安装包尚未就绪，请稍后重试或前往官网下载/.test(src));
+record('P1-4 apkCdnUrl 仅允许 http/https',
+  /const u = new URL\(raw\)/.test(src)
+  && /u\.protocol === 'http:' \|\| u\.protocol === 'https:'/.test(src));
+record('P1-5 原生校验桥接 downloadVerified',
+  /bridge\.downloadVerified\(primary, fallback, info\.apkSha256, info\.apkSize\)/.test(src));
+record('通道 A：版本闸门（网页版独立已应用版本码 + 正文含目标版本）',
+  /remoteCode > appliedWebCode && want !== APP_VERSION/.test(src)
+  && /WEB_APPLIED_VERSION_CODE/.test(src)
   && /function passesVersionGate\(text, want\)/.test(src)
   && /passesVersionGate\(text, want\)/.test(src)
   && /APP_VERSION\\s\*=\\s\*/.test(src),
-  'runWebChannel 调用 passesVersionGate 丢弃旧页');
+  'runWebChannel 用已应用网页版本码比较，并调用 passesVersionGate 丢弃旧页');
 record('通道 A：保留 localStorage（不 clear、仅删就绪标记）',
   !/localStorage\.clear\(/.test(src)
   && /removeItem\(WEB_READY_KEY\)/.test(src)
   && /document\.write\(newHtml\)/.test(src)
   && !/removeItem\(BOOTSTRAP_KEY\)/.test(src));
-record('通道 A：听读播放中不整页替换、空闲后 reload',
-  /if \(isListenBusy\(\)\) \{/.test(src)
-  && /function scheduleIdleReload\(\)/.test(src)
-  && /setItem\(WEB_READY_KEY/.test(src)
+record('通道 A：听读已下线、应用后记录版本码并可就绪重载',
+  !/isListenBusy/.test(src)
+  && /function scheduleIdleReload\(appliedCode\)/.test(src)
+  && /setItem\(WEB_APPLIED_VERSION_CODE/.test(src)
   && /window\.location\.reload\(\)/.test(src));
 /* v1.14.0：软件版不再做整页热更新（assets 与 APK 绑定，热更新只会让下次
    冷启动又读回旧界面），因此不再需要 document.write 后重注入 bridge；
@@ -79,8 +89,9 @@ record('软件版不整页热更新 + 网页版替换前盖载入遮罩',
   && /coverWithLoading\(\);/.test(src)
   && /wenyanUpdateCover/.test(src)
   && !/__WENYAN_BOOTSTRAP__/.test(src));
-record('四态文案齐全',
-  ['检查中…', '发现新版本 v', '已是最新版本', '检查更新失败，请检查网络']
+record('四态文案齐全（含失败原因区分）',
+  ['检查中…', '发现新版本 v', '已是最新版本', '清单校验失败，请稍后重试',
+    '检查超时，请检查网络', '网络不可达，请检查网络']
     .every((s) => src.includes(s)));
 record('失败静默降级：自动静默检查失败不动 UI；无 alert(',
   /if \(isSilent && status === 'failed'\) return;/.test(src)

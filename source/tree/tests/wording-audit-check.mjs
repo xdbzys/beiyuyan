@@ -91,8 +91,8 @@ class CDP {
 const clickText = (re) => `(function(){var b=[].slice.call(document.querySelectorAll('button')).find(function(x){return ${re}.test(x.textContent);});if(b){b.click();return true;}return false;})()`;
 
 async function main() {
-  const tabs = await (await fetch(CDP_HTTP + '/json/list')).json();
-  const page = tabs.find((t) => t.type === 'page');
+  // 独立新标签页：避免其它回归测试注入的 addScriptToEvaluateOnNewDocument 污染本用例
+  const page = await (await fetch(CDP_HTTP + '/json/new?about:blank', { method: 'PUT' })).json();
   const cdp = new CDP(page.webSocketDebuggerUrl); await cdp.ready();
   await cdp.send('Runtime.enable'); await cdp.send('Page.enable'); await cdp.send('Log.enable');
   await cdp.send('Page.navigate', { url: FILE_URL }); await sleep(1400);
@@ -120,6 +120,7 @@ async function main() {
 
   assert(cdp.exceptions().length === 0, '全程无 JS 异常', 'exceptions=' + cdp.exceptions().length);
   cdp.ws.close();
+  try { await fetch(CDP_HTTP + '/json/close/' + page.id); } catch (e) { /* 忽略 */ }
 
   console.log('\n--- 汇总 ---');
   if (failures.length) { console.log('FAILS:\n - ' + failures.join('\n - ')); console.log('WORDING_AUDIT_PASS: NO'); process.exit(1); }

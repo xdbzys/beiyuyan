@@ -16,13 +16,10 @@
 export const examplesExtra = {
   /* ===================== 虚词 ===================== */
   'er-s4': [
-    { text: '置之地，拔剑撞而破之。', source: '《鸿门宴》', author: '司马迁', era: '西汉', context: '范增拔剑击碎玉斗。', scene: '两个动作先后相承，前一动作为后一动作的前提。', translation: '（把它）扔在地上，拔出剑来把它击碎。', wordTranslation: '表承接，就、接着（撞而破之＝撞碎它）' }
   ],
   'er-s5': [
-    { text: '而翁归，自与汝复算耳。', source: '《促织》', author: '蒲松龄', era: '清', context: '成名之妻责备儿子，说等你父亲回来再跟你算账。', scene: '「而」修饰亲属称谓，是第二人称代词而非连词。', translation: '你的父亲回来，自会跟你再算账。', wordTranslation: '你的，第二人称代词，修饰「翁」' }
   ],
   'yi-s3': [
-    { text: '不以物喜，不以己悲。', source: '《岳阳楼记》', author: '范仲淹', era: '北宋', context: '写古仁人超然于外物与自身得失。', scene: '「以」后接原因名词，译「因为」；两句互文。', translation: '不因为外物的好坏和自己的得失而或喜或悲。', wordTranslation: '因为、由于，表原因' }
   ],
   'yu-s4': [
     { text: '于其身也，则耻师焉，惑矣。', source: '《师说》', author: '韩愈', era: '唐', context: '韩愈批评士大夫对孩子与对自己两种态度。', scene: '「于」引出对象「自身」，译「对于」。', translation: '对于他自己，却以从师为耻，真糊涂啊。', wordTranslation: '对于，引出对象' }
@@ -43,7 +40,6 @@ export const examplesExtra = {
     { text: '师道之不传也久矣！', source: '《师说》', author: '韩愈', era: '唐', context: '感叹从师风尚失传已久。', scene: '主语与谓语之间加「也」，表停顿并提起下文。', translation: '从师学习的风尚不流传已经很久了！', wordTranslation: '句中语气词，表提顿，不译' }
   ],
   'hu-s3': [
-    { text: '浩浩乎如冯虚御风，而不知其所止。', source: '《赤壁赋》', author: '苏轼', era: '北宋', context: '写泛舟江上飘然之感。', scene: '「乎」附在形容词后作词尾，相当于「……的样子」。', translation: '浩浩荡荡啊，像凌空驾风而行，却不知道将要停在哪里。', wordTranslation: '形容词词尾，……的样子' }
   ],
   'nai-s2': [
     { text: '问今是何世，乃不知有汉，无论魏晋。', source: '《桃花源记》', author: '陶渊明', era: '东晋', context: '桃花源中人不知外界朝代更替。', scene: '事实出乎意料，「乃」译「竟然」。', translation: '问现在是什么朝代，竟然不知道有过汉朝，更不必说魏朝和晋朝了。', wordTranslation: '竟然、却，表出乎意料' }
@@ -55,7 +51,6 @@ export const examplesExtra = {
     { text: '且壮士不死即已，死即举大名耳。', source: '《陈涉世家》', author: '司马迁', era: '西汉', context: '陈胜激励戍卒起义。', scene: '「且」在句首推进一层，译「况且」。', translation: '况且壮士不死则已，要死就要成就一番大名。', wordTranslation: '况且、而且，表递进' }
   ],
   'qie-s2': [
-    { text: '臣死且不避，卮酒安足辞！', source: '《鸿门宴》', author: '司马迁', era: '西汉', context: '樊哙表示连死都不怕。', scene: '用「尚且」衬托下文「更不必说」，是让步连词。', translation: '我连死尚且不怕，一杯酒哪里值得推辞！', wordTranslation: '尚且，表让步' }
   ],
   'ruo-s2': [
     { text: '其翼若垂天之云。', source: '《逍遥游》', author: '庄周', era: '先秦', context: '写鲲鹏之大。', scene: '「若」连接本体与喻体，译「像」。', translation: '它的翅膀就像悬挂在天空的云。', wordTranslation: '像、好像，表比喻' }
@@ -70,16 +65,13 @@ export const examplesExtra = {
     { text: '因人之力而敝之，不仁。', source: '《烛之武退秦师》', author: '左丘明', era: '先秦', context: '晋文公论不可攻秦。', scene: '「因」带宾语「人之力」，作谓语动词。', translation: '依靠别人的力量却又损害他，这是不仁。', wordTranslation: '依靠、凭借，动词' }
   ],
   'yin-s3': [
-    { text: '项王即日因留沛公与饮。', source: '《鸿门宴》', author: '司马迁', era: '西汉', context: '项羽当日留下刘邦饮酒。', scene: '「因」位于主语后、动词前，表承接，译「于是」。', translation: '项羽当天就留下刘邦，和他一起饮酒。', wordTranslation: '于是、就，表承接' }
   ],
   'yu2-s2': [
     { text: '吾与汝毕力平险，指通豫南，达于汉阴，可乎？', source: '《愚公移山》', author: '列御寇', era: '先秦', context: '愚公与家人商量移山。', scene: '「与」连接两个并列的人，作连词「和」。', translation: '我和你们尽全力铲平险峻的大山，一直通到豫州南部，到达汉水南岸，可以吗？', wordTranslation: '和、同，连词' }
   ],
   'yan-s3': [
-    { text: '且焉置土石？', source: '《愚公移山》', author: '列御寇', era: '先秦', context: '家人质疑挖出的土石往哪里放。', scene: '「焉」作疑问代词，代处所，译「哪里」。', translation: '况且把挖出的土石放到哪里去呢？', wordTranslation: '哪里，疑问代词，代处所' }
   ],
   'he-s2': [
-    { text: '水何澹澹，山岛竦峙。', source: '《观沧海》', author: '曹操', era: '东汉', context: '写海水荡漾、山岛高耸。', scene: '「何」修饰形容词，表程度深，译「多么」。', translation: '海水多么宽阔浩荡，山岛高高地耸立着。', wordTranslation: '多么，程度副词' }
   ],
 
   /* ===================== 实词 ===================== */
@@ -90,10 +82,9 @@ export const examplesExtra = {
     { text: '爱其子，择师而教之。', source: '《师说》', author: '韩愈', era: '唐', context: '写人们疼爱子女的普遍心理。', scene: '「爱」带宾语「其子」，是疼爱、爱护。', translation: '（人们）疼爱自己的孩子，选择老师来教他。', wordTranslation: '疼爱、爱护' }
   ],
   'an-s1': [
-    { text: '风雨不动安如山。', source: '《茅屋为秋风所破歌》', author: '杜甫', era: '唐', context: '想象广厦庇护天下寒士。', scene: '「安」作形容词，修饰「如山」的状态，译「安稳」。', translation: '风雨中也不动摇，安稳得像山一样。', wordTranslation: '安稳、稳固，形容词' }
   ],
   'an-s3': [
-    { text: '安营扎寨。', source: '古代军语', author: '', era: '明清', context: '军队驻扎的常用说法。', scene: '「安」带宾语「营」，是「安置、扎下」的动词用法。', translation: '安置营帐，扎下寨子。', wordTranslation: '安置、安放，动词' }
+    { text: '安营扎寨。', source: '古代军语', author: '佚名', era: '明清', context: '军队驻扎的常用说法。', scene: '「安」带宾语「营」，是「安置、扎下」的动词用法。', translation: '安置营帐，扎下寨子。', wordTranslation: '安置、安放，动词' }
   ],
   'bei-s2': [
     { text: '信而见疑，忠而被谤，能无怨乎？', source: '《屈原列传》', author: '司马迁', era: '西汉', context: '司马迁评屈原忠而被疑。', scene: '「被」直接置于动词前表被动，与「见」对举。', translation: '诚信却被怀疑，忠诚却被诽谤，能没有怨恨吗？', wordTranslation: '表被动，被（诽谤）' }
@@ -108,22 +99,17 @@ export const examplesExtra = {
     { text: '师道之不传也久矣，欲人之无惑也难矣！', source: '《师说》', author: '韩愈', era: '唐', context: '韩愈感叹师道失传。', scene: '此句「道」是名词「风尚」，注意与「说、讲」的动词用法区分。', translation: '从师学习的风尚不流传已经很久了，想要人们没有疑惑就很难了！', wordTranslation: '风尚、传统（此处为名词，非「说」）' }
   ],
   'dao-s3': [
-    { text: '从郦山下，道芷阳间行。', source: '《鸿门宴》', author: '司马迁', era: '西汉', context: '刘邦从小路逃走。', scene: '「道」带宾语「芷阳」，是「取道、经过」的动词。', translation: '从郦山脚下，取道芷阳，抄小路走。', wordTranslation: '取道、经过，动词' }
   ],
   'de-s1': [
     { text: '所得表众亦极七八万耳。', source: '《赤壁之战》', author: '司马光', era: '北宋', context: '估计曹操所得刘表降兵数量。', scene: '「得」后接「表众」，是获得、得到。', translation: '所得到的刘表的兵众也最多不过七八万罢了。', wordTranslation: '得到、获得' }
   ],
   'de-s3': [
-    { text: '此言得之。', source: '《六国论》', author: '苏洵', era: '北宋', context: '苏洵评六国赂秦之失。', scene: '「得」不带宾语，表「得当、说对了」，是形容词用法。', translation: '这话说对了（很得当）。', wordTranslation: '得当、正确，形容词' }
   ],
   'gu-s1': [
-    { text: '故木受绳则直，金就砺则利。', source: '《劝学》', author: '荀况', era: '先秦', context: '荀子以木材、金属喻学习。', scene: '「故」在句首承接上文推论，译「所以」。', translation: '所以木材经墨线量过就笔直，金属刀剑在磨刀石上磨过就锋利。', wordTranslation: '所以、因此，连词' }
   ],
   'gu-s2': [
-    { text: '广故数言欲亡，忿恚尉。', source: '《陈涉世家》', author: '司马迁', era: '西汉', context: '吴广故意多次说要逃跑以激怒军官。', scene: '「故」修饰动词「言」，表主观故意。', translation: '吴广故意多次说要逃跑，来激怒军官。', wordTranslation: '故意、特意，副词' }
   ],
   'ju-s1': [
-    { text: '举所佩玉玦以示之者三。', source: '《鸿门宴》', author: '司马迁', era: '西汉', context: '范增多次举玉玦示意项羽下手。', scene: '「举」带宾语「玉玦」，是举起、举起示意的动作。', translation: '（范增）多次举起佩带的玉玦向项王示意。', wordTranslation: '举起、抬起' }
   ],
   'ju-s2': [
     { text: '傅说举于版筑之间。', source: '《生于忧患，死于安乐》', author: '孟子', era: '先秦', context: '孟子列举贤人起于微贱。', scene: '「举」是被动用法，「被举用、被选拔」。', translation: '傅说从筑墙的劳作之中被举用。', wordTranslation: '被举用、被选拔' }
@@ -357,7 +343,6 @@ export const examplesExtra = {
     { text: '丈夫亦爱怜其少子乎？', source: '《触龙说赵太后》', author: '刘向', era: '西汉', context: '触龙与赵太后论爱子。', scene: '「怜」与「爱」连用，是疼爱。', translation: '男人也疼爱他的小儿子吗？', wordTranslation: '疼爱、爱惜，动词' }
   ],
   'mi-s1': [
-    { text: '奉之弥繁，侵之愈急。', source: '《六国论》', author: '苏洵', era: '北宋', context: '苏洵论赂秦之害。', scene: '「弥」与「愈」对举，都是更加。', translation: '送给秦国的越多，秦国侵略得越急。', wordTranslation: '更加、越，副词' }
   ],
   'mi-s2': [
     { text: '夜雪初霁，荠麦弥望。', source: '《扬州慢》', author: '姜夔', era: '南宋', context: '写扬州战后荒凉。', scene: '「弥」修饰「望」，是满眼、遍。', translation: '夜雪初晴，满眼都是荠菜和野麦。', wordTranslation: '满、遍，动词' }
@@ -369,7 +354,6 @@ export const examplesExtra = {
     { text: '莫愁前路无知己，天下谁人不识君。', source: '《别董大》', author: '高适', era: '唐', context: '送别友人。', scene: '「莫」表禁止，译「不要」。', translation: '不要担心前路没有知己，天下有谁不认识你呢。', wordTranslation: '不要，副词' }
   ],
   'nei-s1': [
-    { text: '内立法度，务耕织，修守战之具。', source: '《过秦论》', author: '贾谊', era: '西汉', context: '写秦孝公变法图强。', scene: '「内」与下文「外」对举，指对内。', translation: '对内建立法规制度，致力于耕作纺织，修造防守作战的器械。', wordTranslation: '对内、内部，名词作状语' }
   ],
   'nei-s2': [
     { text: '距关，毋内诸侯。', source: '《鸿门宴》', author: '司马迁', era: '西汉', context: '沛公入关后有人献计。', scene: '「内」通「纳」，读 nà，是接纳。', translation: '把守住函谷关，不要放诸侯进来。', wordTranslation: '通「纳」，接纳、放进来' }
@@ -636,10 +620,8 @@ export const examplesExtra = {
     { text: '臣知欺大王之罪当诛。', source: '《廉颇蔺相如列传》', author: '司马迁', era: '西汉', context: '蔺相如请就汤镬。', scene: '「当」表按律判处，译「判处、应当」。', translation: '我知道欺骗大王的罪应当处死。', wordTranslation: '判处、该当，动词' }
   ],
   'jiu-s3': [
-    { text: '臣具以表闻，辞不就职。', source: '《陈情表》', author: '李密', era: '西晋', context: '李密辞谢任命。', scene: '「就」带宾语「职」，是赴任、就任。', translation: '我把情况详细上表奏明，推辞不去就职。', wordTranslation: '赴任、就任，动词' }
   ],
   'lei-s1': [
-    { text: '中绘殿阁，类兰若。', source: '《促织》', author: '蒲松龄', era: '清', context: '描写蟋蟀笼中的景致。', scene: '「类」表相似，译「像」。', translation: '中间画着殿阁，像寺院一样。', wordTranslation: '像、类似，动词' }
   ],
   'qian-s3': [
     { text: '感斯人言，是夕始觉有迁谪意。', source: '《琵琶行》序', author: '白居易', era: '唐', context: '白居易听琵琶女身世后自伤。', scene: '「迁」指贬谪、放逐。', translation: '被这个人的话触动，这天晚上才感到有被贬谪的意味。', wordTranslation: '贬谪、放逐，动词' }

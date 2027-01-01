@@ -1,13 +1,13 @@
 /**
  * 《背文雁》共享 UI 组件（高考向：背诵 / 词库 / 错词本 / 句式 / 课文 / 我的）。
  *
- * 已删除听读功能：本文件不再依赖 listen.jsx，例句卡与词条卡只做文本展示，
- * 不渲染任何朗读按钮、播放器或提示弹层。
+ * 例句卡与词条卡只做文本展示，不渲染任何播放器或音频按钮。
  */
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import {
-  appTip, categoryCount, CROSS_CATEGORY, EXTRA_WORDS, polyphoneOf, relatedOf, senseNotes,
-  senseUnitsOf, setTipSink, shortModern, sourceHasText, useApp
+  AppContext, appTip, categoryCount, CROSS_CATEGORY, EXTRA_WORDS, hasRelated,
+  importanceOf, knowledgeTypesOf, missingKnowledgeTypes, polyphoneOf, relatedOf,
+  senseNotes, senseUnitsOf, setTipSink, shortModern, sourceHasText, sourceTagsOf, useApp
 } from './core.js';
 import { APP_VERSION, RELEASE_NOTES } from './update.js';
 
@@ -16,7 +16,6 @@ import { APP_VERSION, RELEASE_NOTES } from './update.js';
  * ------------------------------------------------------------------ */
 const ICON_PATHS = {
   learn: 'M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z',
-  listen: 'M3 18v-6a9 9 0 0 1 18 0v6 M21 19a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3zM3 19a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H3z',
   library: 'M8 6h13 M8 12h13 M8 18h13 M3 6h.01 M3 12h.01 M3 18h.01',
   wrong: 'M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z',
   pattern: 'M3 3h7v7H3z M14 3h7v7h-7z M14 14h7v7h-7z M3 14h7v7H3z',
@@ -266,87 +265,201 @@ export function ExampleCard(props) {
 }
 
 /* ------------------------------------------------------------------ *
- * AnswerBox 解析区（唯一渲染函数，背诵页 / 错词本回顾 / 词条详情共用）
- * 固定 5 类信息：>=3 条例句、运用场景、词类活用、古今异义、关联特殊句式。
+ * 统一标签 / 知识类型胶囊（考频 · 知识类型 · 出处，旧数据无字段显示「待标注」）
  * ------------------------------------------------------------------ */
+export function Tag(props) {
+  return (
+    <span className={'byyTag' + (props.tone ? ' tone-' + props.tone : '') + (props.muted ? ' isMuted' : '')}>
+      {props.children}
+    </span>
+  );
+}
+
+export function KnowledgeTags(props) {
+  const word = props.word;
+  const sense = props.sense;
+  if (!word) return null;
+  const imp = importanceOf(word, appIndexFallback(props));
+  const types = knowledgeTypesOf(word, sense, appIndexFallback(props));
+  const srcs = props.sources || sourceTagsOf(word, sense, appIndexFallback(props));
+  const missing = props.showMissing ? missingKnowledgeTypes(word, sense) : [];
+  return (
+    <div className="knowledgeTags" aria-label="知识标签">
+      <Tag tone={imp.level === '高' ? 'high' : (imp.level === '中' ? 'mid' : 'low')}>{imp.label}</Tag>
+      {types.map(function (t) { return <Tag key={t} tone="type">{t}</Tag>; })}
+      {srcs.slice(0, props.maxSources || 2).map(function (s) { return <Tag key={s} tone="source">{s}</Tag>; })}
+      {missing.map(function (m) { return <Tag key={m} muted>待标注：{m}</Tag>; })}
+    </div>
+  );
+}
+function appIndexFallback(props) {
+  // 允许组件在纯单元测试中传 index，正常渲染时从 useApp 取
+  try { return props.index || React.useContext(AppContext).index; } catch (e) { return props.index || null; }
+}
+
+/* ------------------------------------------------------------------ *
+ * AnswerBox 解析区（唯一渲染函数，背诵页 / 错词本回顾 / 词条详情共用）
+ * P2 折叠：默认只显示「义项释义 + 1 条核心例句」，
+ * 古今异义 / 词类活用 / 多音 / 关联辨析 / 文化常识收进「展开更多」。
+ * ------------------------------------------------------------------ */
+const FEEDBACK_TEXT = Object.freeze({
+  correct: '✓ 回答正确',
+  wrong: '✕ 回答有误',
+  approx: '≈ 按常见同义表述判对',
+  rejudged: '已手滑改判（不计入当日新增题量）'
+});
+
 export function AnswerBox(props) {
   const app = useApp();
   const word = props.word;
   const sense = props.sense;
+  const [expanded, setExpanded] = useState(!!props.defaultExpanded);
+
+  useEffect(function () {
+    setExpanded(!!props.defaultExpanded);
+  }, [props.sense && props.sense.id, props.word && props.word.id]);
+
   if (!word || !sense) return null;
 
   const notes = senseNotes(word, sense);
   const poly = polyphoneOf(word.char);
   const comp = props.comp || sense.comp || '';
   const pos = props.pos || sense.pos || word.pos || '';
+  const core = props.example || null;
+  const coreEx = core && core.example ? core.example : null;
+  const fb = props.feedback || '';
+  const hasFolded = !!(notes.ancient.items.length || notes.flex.items.length || poly
+    || (coreEx && (coreEx.scene || coreEx.background || coreEx.analysis || (props.moreExamples && props.moreExamples.length)))
+    || hasRelated(word, app.index));
+  const foldLabels = [];
+  if (notes.ancient.items.length) foldLabels.push('古今异义');
+  if (notes.flex.items.length) foldLabels.push('词类活用');
+  if (poly) foldLabels.push('多音');
+  if (hasRelated(word, app.index)) foldLabels.push('关联辨析');
+  if (props.moreExamples && props.moreExamples.length) foldLabels.push('更多例句');
 
   return (
     <div className="answerBox">
+      {fb ? (
+        <div className={'answerFeedback feedback-' + fb} role="status" aria-live="polite">
+          <b>{FEEDBACK_TEXT[fb] || fb}</b>
+          {props.feedbackText ? <span>{props.feedbackText}</span> : null}
+        </div>
+      ) : null}
+
       <div className="answerHead">
         <h3><Icon name="check" size={16} /> {sense.gloss}</h3>
         <p className="answerMeta">{pos} · 本句作{comp}</p>
+        <KnowledgeTags word={word} sense={sense} />
       </div>
 
-      {notes.ancient.items.length ? (
-        <div className="noteLine guNote">
-          <b>古今异义</b>
-          {notes.ancient.items.map(function (it, i) {
-            return <span key={i}>古「{it.ancient}」· 今「{it.modern}」<small>{it.text}</small></span>;
-          })}
-        </div>
-      ) : null}
-
-      {notes.flex.items.length ? (
-        <div className="noteLine flexNote">
-          <b>词类活用</b>
-          {notes.flex.items.map(function (it, i) {
-            return <span key={i}>{it.type}：{it.text}</span>;
-          })}
-        </div>
-      ) : null}
-
-      {poly ? (
-        <div className="noteLine polyNote">
-          <b>多音</b>
-          <span>{poly.readings.map(function (r) { return r.py + ' ' + shortModern(r.meaning); }).join('；')}</span>
-        </div>
-      ) : null}
-
-      {(() => {
-        const rel = relatedOf(word, app.index);
-        const rows = [];
-        if (rel.confuse.length) rows.push({ key: 'confuse', label: '易混', items: rel.confuse });
-        if (rel.near.length) rows.push({ key: 'near', label: '近义', items: rel.near });
-        if (rel.anti.length) rows.push({ key: 'anti', label: '反义', items: rel.anti });
-        if (!rows.length) return null;
-        return (
-          <div className="relatedBox">
-            {rows.map(function (row) {
-              return (
-                <div className={'relatedRow ' + row.key} key={row.key}>
-                  <b>{row.label}</b>
-                  <span className="relatedChips">
-                    {row.items.map(function (it, i) {
-                      return (
-                        <button
-                          key={i}
-                          className="relatedChip"
-                          title={it.why || ''}
-                          onClick={props.onOpenWord ? function () { props.onOpenWord(it.char); } : undefined}
-                        >
-                          {it.char}
-                        </button>
-                      );
-                    })}
-                  </span>
-                </div>
-              );
-            })}
+      {coreEx ? (
+        <div className="answerCoreEg">
+          <div className="exampleTopRow">
+            <span className="exampleSource">{coreEx.source || '未标注出处'}{coreEx.author ? ' · ' + coreEx.author : ''}</span>
+            {coreEx.exam ? <span className="examBadge">高考真题</span> : null}
+            <span className="byyTag tone-core">核心例句</span>
           </div>
-        );
-      })()}
+          <p className="exampleText"><HighlightedText text={coreEx.text} targetChar={word.char} /></p>
+          {coreEx.wordTranslation ? <p className="exampleZh">该字在此句中：{coreEx.wordTranslation}</p> : null}
+          {coreEx.translation ? <p className="examplePair"><span className="exampleEn">{coreEx.translation}</span></p> : null}
+          {props.onOpenSource && sourceHasText(coreEx.source || '', app.texts) ? (
+            <button className="smallBtn" onClick={function () { props.onOpenSource(coreEx.source); }}><Icon name="source" size={14} /> 课文原文</button>
+          ) : null}
+        </div>
+      ) : null}
 
-      {props.actions ? <div className="answerActions">{props.actions}</div> : null}
+      {hasFolded ? (
+        <button
+          className="answerFoldBtn byy-tap"
+          aria-expanded={expanded}
+          onClick={function () { setExpanded(!expanded); }}
+        >
+          {expanded ? '收起更多' : '展开更多' + (foldLabels.length ? '（' + foldLabels.join(' / ') + '）' : '')}
+        </button>
+      ) : null}
+
+      {expanded ? (
+        <div className="answerMore">
+          {coreEx && coreEx.scene ? <p className="exampleScene"><b>情景：</b>{coreEx.scene}</p> : null}
+          {coreEx && coreEx.background ? <p className="exampleScene"><b>背景：</b>{coreEx.background}</p> : null}
+          {coreEx && coreEx.analysis ? <p className="exampleAnalysis"><b>句式分析：</b>{coreEx.analysis}</p> : null}
+          {(props.moreExamples || []).map(function (u, i) {
+            return <ExampleCard key={u.unitId || i} unit={u} reveal={false} badge="同类例句" />;
+          })}
+
+          {notes.ancient.items.length ? (
+            <div className="noteLine guNote">
+              <b>古今异义</b>
+              {notes.ancient.items.map(function (it, i) {
+                return <span key={i}>古「{it.ancient}」· 今「{it.modern}」<small>{it.text}</small></span>;
+              })}
+            </div>
+          ) : null}
+
+          {notes.flex.items.length ? (
+            <div className="noteLine flexNote">
+              <b>词类活用</b>
+              {notes.flex.items.map(function (it, i) {
+                return <span key={i}>{it.type}：{it.text}</span>;
+              })}
+            </div>
+          ) : null}
+
+          {poly ? (
+            <div className="noteLine polyNote">
+              <b>多音</b>
+              <span>{poly.readings.map(function (r) { return r.py + ' ' + shortModern(r.meaning); }).join('；')}</span>
+            </div>
+          ) : null}
+
+          {(() => {
+            const rel = relatedOf(word, app.index);
+            const rows = [];
+            if (rel.confuse.length) rows.push({ key: 'confuse', label: '易混', items: rel.confuse });
+            if (rel.near.length) rows.push({ key: 'near', label: '近义', items: rel.near });
+            if (rel.anti.length) rows.push({ key: 'anti', label: '反义', items: rel.anti });
+            if (!rows.length) return null;
+            return (
+              <div className="relatedBox">
+                {rows.map(function (row) {
+                  return (
+                    <div className={'relatedRow ' + row.key} key={row.key}>
+                      <b>{row.label}</b>
+                      <span className="relatedChips">
+                        {row.items.map(function (it, i) {
+                          return (
+                            <button
+                              key={i}
+                              className="relatedChip"
+                              title={it.why || ''}
+                              onClick={props.onOpenWord ? function () { props.onOpenWord(it.char); } : undefined}
+                            >
+                              {it.char}
+                            </button>
+                          );
+                        })}
+                      </span>
+                    </div>
+                  );
+                })}
+              </div>
+            );
+          })()}
+
+          {props.nextReview ? <p className="hintTip nextReviewLine">{props.nextReview}</p> : null}
+          {props.microQuiz ? <div className="microQuiz">{props.microQuiz}</div> : null}
+        </div>
+      ) : (props.nextReview ? <p className="hintTip nextReviewLine">{props.nextReview}</p> : null)}
+
+      <div className="answerActions">
+        {props.actions}
+        {props.onRejudge ? (
+          <button className="smallBtn rejudgeBtn" onClick={props.onRejudge}>
+            {props.rejudgeLabel || '手滑改判'}
+          </button>
+        ) : null}
+      </div>
     </div>
   );
 }
@@ -376,6 +489,101 @@ export function TipLayer() {
         <p className="tipBody">{tip.text}</p>
         <button className="tipOk" onClick={function () { setTip(null); }}>知道了</button>
       </div>
+    </div>
+  );
+}
+
+/* ------------------------------------------------------------------ *
+ * 统一空态 / 错误态 / 页内 Tip / 设置行（P2 组件化，文案集中管理）
+ * ------------------------------------------------------------------ */
+export const EMPTY_COPY = Object.freeze({
+  learn: { title: '当前筛选条件下没有可练习的例句', desc: '请调整词库 / 词性 / 例句范围，或一键重置筛选。', action: '重置筛选' },
+  wrong: { title: '错词本还是空的', desc: '答错和模糊的词会自动收进来，这里只刷错题。', action: '去背诵' },
+  library: { title: '没有匹配的词条', desc: '请调整搜索词或切换词性 / 知识类型筛选。', action: '清空筛选' },
+  pattern: { title: '没有匹配的句式', desc: '请调整搜索词或切换句式分类。', action: '重置筛选' },
+  source: { title: '暂无收录课文', desc: '请切换学段或调整搜索词。', action: '重置筛选' },
+  review: { title: '暂无可温习的题目', desc: '先完成若干题，或回到背诵页成套练习。', action: '去背诵' }
+});
+
+export const ERROR_COPY = Object.freeze({
+  update: { title: '检查更新失败', desc: '请检查网络后重试；不影响离线背诵与学习记录。', action: '重试' },
+  backup: { title: '备份解析失败', desc: '请确认粘贴的是完整的本应用 JSON 备份。', action: '返回' }
+});
+
+export function EmptyState(props) {
+  const copy = EMPTY_COPY[props.kind] || EMPTY_COPY.library;
+  return (
+    <div className="byyState emptyState" role="status">
+      <span className="stateIcon"><Icon name={props.icon || 'info'} size={26} /></span>
+      <h3>{props.title || copy.title}</h3>
+      <p>{props.desc || copy.desc}</p>
+      {props.onAction ? (
+        <button className="primary byy-tap" onClick={props.onAction}>{props.action || copy.action}</button>
+      ) : null}
+      {props.extra}
+    </div>
+  );
+}
+
+export function ErrorState(props) {
+  const copy = ERROR_COPY[props.kind] || ERROR_COPY.update;
+  return (
+    <div className="byyState errorState" role="alert">
+      <span className="stateIcon"><Icon name="info" size={26} /></span>
+      <h3>{props.title || copy.title}</h3>
+      <p>{props.text || props.desc || copy.desc}</p>
+      <div className="stateActions">
+        {props.onRetry ? <button className="primary byy-tap" onClick={props.onRetry}>{props.action || copy.action}</button> : null}
+        {props.onBack ? <button className="navBtn byy-tap" onClick={props.onBack}>返回</button> : null}
+      </div>
+    </div>
+  );
+}
+
+export const TIP_COPY = Object.freeze({
+  learn: '长按词条可标记已掌握并跳过当前循环；点「不再提示」可永久关闭。',
+  wrong: '答错和模糊的词会自动收进来，这里只刷错题。',
+  update: '新版本已就绪，下次启动生效。'
+});
+
+export function PageTip(props) {
+  const tipKey = props.tipKey || ('byy_tip_' + props.id);
+  const [visible, setVisible] = useState(function () {
+    try { return window.localStorage.getItem(tipKey) !== 'done'; } catch (e) { return false; }
+  });
+  useEffect(function () {
+    if (!visible) return undefined;
+    const ms = Number(props.autoCloseMs || 0);
+    if (!(ms > 0)) return undefined;
+    const timer = setTimeout(function () { setVisible(false); }, ms);
+    return function () { clearTimeout(timer); };
+  }, [visible, props.autoCloseMs]);
+  if (!visible) return null;
+  function dismiss(forever) {
+    if (forever) {
+      try { window.localStorage.setItem(tipKey, 'done'); } catch (e) { /* 忽略 */ }
+    }
+    setVisible(false);
+    if (props.onClose) props.onClose();
+  }
+  return (
+    <div className="pageTip" role="status" aria-live="polite">
+      <Icon name="info" size={16} />
+      <span>{props.text || TIP_COPY[props.id] || ''}</span>
+      <button className="tipLink" onClick={function () { dismiss(true); }}>不再提示</button>
+      <button className="tipClose" aria-label="关闭提示" onClick={function () { dismiss(false); }}><Icon name="close" size={14} /></button>
+    </div>
+  );
+}
+
+export function SettingsRow(props) {
+  return (
+    <div className="settingsRow">
+      <div className="settingsRowText">
+        <b>{props.label}</b>
+        {props.desc ? <small>{props.desc}</small> : null}
+      </div>
+      <div className="settingsRowControl">{props.children}</div>
     </div>
   );
 }

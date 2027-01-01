@@ -20,6 +20,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import zlib from 'node:zlib';
 import { fileURLToPath } from 'node:url';
+import { spawnSync } from 'node:child_process';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const DEPLOY = path.join(ROOT, 'deploy');
@@ -32,21 +33,23 @@ const SITE_INDEX = path.join(DEPLOY, 'index.html');
 
 const PRODUCT = '\u80cc\u8bed\u96c1';
 const PACKAGE_NAME = 'com.beiyuyan.wenyan';
-const VERSION = '1.18.5';
-const VERSION_CODE = 134;
+const VERSION = '1.19.0';
+const VERSION_CODE = 136;
 const MIN_VERSION_CODE = 100;
-const RELEASE_DATE = '2026-12-20';
+const RELEASE_DATE = '2026-12-27';
 const MIN_SDK = 21;
 
 // 用户可见的更新日志只写功能变化：新增 / 调整 / 删除 / 修复。
 // 打包、发布、同步、校验、签名、脚本、构建号等幕后操作一律不写进来。
 // RELEASE_HISTORY 与 src/update.js 的 RELEASE_NOTES 同源，改动时两处一起改。
 const CURRENT_NOTES = [
-  '规范 · 字词释义统一采用正式术语「义译」（现代义译、义译 + 例句、看这句义译等），语法与句意说明采用「语义」',
-  '规范 · 重做已做题统一称「温习」，错题记录统一称「错词本」；口语化的按钮与提示语改为正式表述',
-  '修正 · 顶栏与学习概览的词库统计改为按数据动态计算，明确区分高考必考词与高频补充词'
+  '修复 · 预发布态清单不再误走软件内下载，改为打开官网下载页并提示安装包尚未就绪；网页版采用独立已应用版本码判断更新，避免反复提示',
+  '修复 · 筛选条件无匹配例句时显示明确空态与「重置筛选」按钮，不再静默改用全库题目',
+  '完善 · 软件内下载安装包增加 SHA-256 与大小校验，失败自动切换备用源，通过后才调起安装器；手动检查按失败原因区分提示',
+  '新增 · 首次启动三步引导可跳过且不再提示；新增全局字号倍率令牌与移动端热区、安全区适配',
+  '删除 · 下线未使用的听读底层桥接与残留样式，学习进度、错词本与设置均原样保留'
 ];
-const CHANGELOG = ['v' + VERSION + ' 全软件术语规范化：义译 / 温习 / 错词本，统计口径修正']
+const CHANGELOG = ['v' + VERSION + ' 更新链路加固、下载校验、空态与新手引导']
   .concat(CURRENT_NOTES).join('\n');
 
 /** 官网「更新日志」区块用的历史记录，最新在前。 */
@@ -519,6 +522,11 @@ function main() {
     console.log('提示: 发布拿到公网根 URL 后依次执行：');
     console.log("  UPDATE_BASE='<公网根URL>/' bash android/build-apk.sh");
     console.log('  node scripts/gen-manifests.mjs');
+  } else {
+    // P0 发布门禁：正式发布态禁止 apkSize=0 / apkSha256 为空的清单进入部署。
+    const gate = spawnSync(process.execPath,
+      [path.join(ROOT, 'scripts', 'release-gate.mjs')], { stdio: 'inherit' });
+    if (gate.status !== 0) process.exit(gate.status || 1);
   }
 }
 

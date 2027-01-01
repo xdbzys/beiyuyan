@@ -83,6 +83,7 @@ export const DEFAULT_SETTINGS = Object.freeze({
   srsOn: false,          // 艾宾浩斯间隔重复：开启后只背「到期 / 新词」
   flashDisplay: 'eg',    // 闪卡显示：eg=只给例句（默认，先自测再核对）| all=义译+例句
   theme: 'light',
+  fontScale: 1,           // 字号倍率：0.9 小 / 1 中 / 1.15 大，写入 --byy-font-scale
   hideMasteredInQueue: false,
   splashUpdate: true,      // 打开软件时若发现新版本，开屏提示一次
   skipUpdateCode: 0,       // 「不再提示这个版本」记住的 versionCode，0 = 没跳过
@@ -576,6 +577,23 @@ export function hasAnyStoredData() {
   }
 }
 
+/**
+ * 快照版本迁移：按快照 v 字段把历史数据映射到当前结构，缺字段补默认值。
+ * 当前 SNAPSHOT_VERSION=1 直接返回 data；未来版本在此追加 v1→v2 映射，
+ * 保证旧备份在新版客户端上可恢复，且不因字段缺失抛异常。
+ * @param {unknown} version 快照 v 字段（可能缺失或为 0）
+ * @param {object} data 快照 data 字段
+ * @returns {object} 迁移后的数据
+ */
+export function migrateSnapshot(version, data) {
+  if (!data || typeof data !== 'object' || Array.isArray(data)) return {};
+  const v = Number(version);
+  const out = Object.assign({}, data);
+  if (!Number.isFinite(v) || v <= 0 || v === 1) return out;
+  // 未来版本：从低到高依次迁移，例如 if (v < 2) { ... }
+  return out;
+}
+
 /** 把一份快照数据逐字段写回主 key（供启动自愈复用）。 */
 export function restoreSnapshotFields(data) {
   if (!data || typeof data !== 'object') return 0;
@@ -682,7 +700,7 @@ export function readSnapshot() {
       const parsed = JSON.parse(raw);
       if (parsed && parsed.app === 'wenyan_recite' && parsed.kind === 'auto'
         && parsed.data && typeof parsed.data === 'object' && !Array.isArray(parsed.data)) {
-        return parsed.data;
+        return migrateSnapshot(parsed.v, parsed.data);
       }
     } catch (e) { /* 换下一个来源 */ }
   }
@@ -729,7 +747,7 @@ export function restoreFromIndexedDb(timeoutMs) {
               if (typeof text === 'string' && text) {
                 const parsed = JSON.parse(text);
                 if (parsed && parsed.app === 'wenyan_recite' && parsed.data) {
-                  n = restoreSnapshotFields(parsed.data);
+                  n = restoreSnapshotFields(migrateSnapshot(parsed.v, parsed.data));
                 }
               }
             } catch (e) { /* 忽略 */ }
@@ -797,7 +815,10 @@ export function clampInt(v, min, max, dflt) {
 
 export function loadSettings() {
   const fulfilled = loadJSON(KEYS.settings, {});
-  return Object.assign({}, DEFAULT_SETTINGS, fulfilled && typeof fulfilled === 'object' ? fulfilled : {});
+  const merged = Object.assign({}, DEFAULT_SETTINGS, fulfilled && typeof fulfilled === 'object' ? fulfilled : {});
+  const scale = Number(merged.fontScale);
+  merged.fontScale = Number.isFinite(scale) && scale >= 0.85 && scale <= 1.25 ? scale : 1;
+  return merged;
 }
 
 /* ------------------------------------------------------------------ *
@@ -895,12 +916,13 @@ export function computeStreak(studyLog) {
   if (!dates.size) return 0;
   const cursor = new Date();
   cursor.setHours(0, 0, 0, 0);
-  if (!dates.has(dateKey(cursor.getTime()))) cursor.setTime(cursor.getTime() - 86400000);
+  // 按本地日历日逐日回退，避免跨夏令时日固定减 86400000 造成重复或漏算一天。
+  if (!dates.has(dateKey(cursor.getTime()))) cursor.setDate(cursor.getDate() - 1);
   let streak = 0;
   for (let i = 0; i < 3660; i += 1) {
     if (!dates.has(dateKey(cursor.getTime()))) break;
     streak += 1;
-    cursor.setTime(cursor.getTime() - 86400000);
+    cursor.setDate(cursor.getDate() - 1);
   }
   return streak;
 }
@@ -1058,6 +1080,7 @@ export function buildIndex() {
   const wordById = {};
   const senseById = {};
   const exampleById = {};
+  const unitById = {};
   const allSenses = [];
   const allUnits = [];
   const sourceExamples = [];
@@ -1102,6 +1125,7 @@ export function buildIndex() {
         allUnits.push(unit);
         senseUnits[s.id].push(unit);
         exampleById[exampleId] = unit;
+        unitById[unit.unitId] = unit;
         sourceExamples.push(Object.assign({}, ex, {
           kind: 'word',
           wordId: w.id,
@@ -1140,6 +1164,7 @@ export function buildIndex() {
     allUnits.push(unit);
     (senseUnits[sense.id] = senseUnits[sense.id] || []).push(unit);
     exampleById[e.id] = unit;
+    unitById[unit.unitId] = unit;
     sourceExamples.push(Object.assign({}, example, {
       kind: 'word',
       wordId: w.id,
@@ -1192,6 +1217,7 @@ export function buildIndex() {
     wordById: wordById,
     senseById: senseById,
     exampleById: exampleById,
+    unitById: unitById,
     allSenses: allSenses,
     allUnits: allUnits,
     senseUnits: senseUnits,
@@ -1476,15 +1502,6 @@ export function senseNotes(word, sense) {
   };
 }
 
-/** 词条详情「朗读本词条」：每个义项取其第一条例句，按 senses 顺序展开。 */
-export function wordReadUnits(wordId, index) {
-  const w = index.wordById[wordId];
-  if (!w) return [];
-  return (Array.isArray(w.senses) ? w.senses : [])
-    .map(function (s) { return index.allUnits.find(function (u) { return u.senseId === s.id; }); })
-    .filter(Boolean);
-}
-
 /* ------------------------------------------------------------------ *
  * 关联词：易混 / 近义 / 反义（对齐「背群英」的词条关联网络）
  * ------------------------------------------------------------------ */
@@ -1520,7 +1537,7 @@ export function hasRelated(word, index) {
 }
 
 /**
- * 特殊句式例句适配成同样的四段朗读单元：
+ * 特殊句式例句适配成同样的四段展示单元：
  * 原句 -> 语境(analysis) -> 义项释义(句式定义) -> 现代义译(全句译文)。
  * 不新增例句，只复用 wordBank.js 中 syntaxPatterns[].examples 的既有字段。
  */
@@ -1563,4 +1580,234 @@ export function groupBySource(index) {
     if (b.items.length !== a.items.length) return b.items.length - a.items.length;
     return String(a.source).localeCompare(String(b.source), 'zh');
   });
+}
+
+/* ------------------------------------------------------------------ *
+ * 知识体系派生元数据（P1/P2）
+ *   原则：不编造词库字段。word.importance / word.sourceTags /
+ *   sense.knowledgeType / sense.importance 均为**可选**显式字段；
+ *   缺失时只从现有真实字段（例句、出处、活用、古今、句式、真题、关联词）
+ *   派生标签与考频档位，旧数据无字段时展示「待标注」占位，不阻塞展示。
+ * ------------------------------------------------------------------ */
+export const IMPORTANCE_ORDER = Object.freeze({ '高': 3, '中': 2, '低': 1 });
+export const KNOWLEDGE_TYPES = Object.freeze([
+  '古今异义', '词类活用', '通假字', '特殊句式', '多音字', '易混辨析', '高考真题', '语境义项'
+]);
+
+function asTagList(value) {
+  if (Array.isArray(value)) return value.map(function (v) { return String(v || '').trim(); }).filter(Boolean);
+  if (typeof value === 'string') return value.split(/[、,，/|]/).map(function (v) { return v.trim(); }).filter(Boolean);
+  return [];
+}
+
+/** 词条/义项的知识类型标签：显式字段优先，否则从现有真实字段派生。 */
+export function knowledgeTypesOf(word, sense, index) {
+  const explicit = asTagList(sense && sense.knowledgeType).concat(asTagList(word && word.knowledgeType));
+  if (explicit.length) return Array.from(new Set(explicit));
+  const out = [];
+  if (word && word.ancientModern && word.ancientModern.has && (word.ancientModern.items || []).length) out.push('古今异义');
+  if (word && word.flexUsage && word.flexUsage.has && (word.flexUsage.items || []).length) out.push('词类活用');
+  if (word && Array.isArray(word.tongjia) && word.tongjia.length) out.push('通假字');
+  if (word && Array.isArray(word.relatedPatterns) && word.relatedPatterns.length) out.push('特殊句式');
+  if (word && polyphoneOf(word.char)) out.push('多音字');
+  if (word && relatedOf(word, index).confuse.length) out.push('易混辨析');
+  const exs = (sense && Array.isArray(sense.examples)) ? sense.examples : [];
+  if (exs.some(function (e) { return !!e.exam; })) out.push('高考真题');
+  return out.length ? out : ['语境义项'];
+}
+
+/** 需要人工标注的知识类型（词库暂无通假字专字段时保留「待标注」占位）。 */
+export function missingKnowledgeTypes(word, sense) {
+  const declared = asTagList(sense && sense.knowledgeType).concat(asTagList(word && word.knowledgeType));
+  const missing = [];
+  if (!asTagList(word && word.sourceTags).length) missing.push('教材/篇目标签');
+  if (!declared.length && !(word && word.tongjia && word.tongjia.length)) missing.push('通假字标注');
+  return missing;
+}
+
+/** 考频 / 重要度：显式 importance 优先，否则按真实语料覆盖度派生（高 / 中 / 低）。 */
+export function importanceOf(word, index) {
+  if (word && IMPORTANCE_ORDER[word.importance]) {
+    const level = word.importance;
+    return { level: level, label: '考频' + level, score: IMPORTANCE_ORDER[level], derived: false };
+  }
+  const senses = (word && Array.isArray(word.senses)) ? word.senses : [];
+  const unitCount = senses.reduce(function (n, s) {
+    return n + senseUnitsOf(s.id, index).length;
+  }, 0);
+  let score = 0;
+  if (word && word.category === '虚词') score += 3;    // 18 个必考虚词
+  if (EXTRA_WORDS.indexOf(word && word.char) >= 0) score -= 1; // 补充字
+  score += Math.min(4, Math.floor(unitCount / 3));
+  score += Math.min(3, ((word && word.gaokaoHints) || []).length);
+  score += (word && word.relatedPatterns && word.relatedPatterns.length) ? 1 : 0;
+  score += (word && word.ancientModern && word.ancientModern.has) ? 1 : 0;
+  score += (word && word.flexUsage && word.flexUsage.has) ? 1 : 0;
+  const level = score >= 8 ? '高' : (score >= 5 ? '中' : '低');
+  return { level: level, label: '考频' + level, score: score, derived: true };
+}
+
+/** 义项排序：按显式重要度 → 例句覆盖数稳定排序，不改动原词库数组。 */
+export function sortedSenses(word, index) {
+  const senses = (word && Array.isArray(word.senses)) ? word.senses.slice() : [];
+  return senses.map(function (s, i) { return { sense: s, i: i }; }).sort(function (a, b) {
+    const ia = IMPORTANCE_ORDER[a.sense.importance] || 0;
+    const ib = IMPORTANCE_ORDER[b.sense.importance] || 0;
+    if (ia !== ib) return ib - ia;
+    const ca = senseUnitsOf(a.sense.id, index).length;
+    const cb = senseUnitsOf(b.sense.id, index).length;
+    if (ca !== cb) return cb - ca;
+    return a.i - b.i;
+  }).map(function (row) { return row.sense; });
+}
+
+/** 出处 / 教材篇目标签：显式 sourceTags 优先，否则从例句出处去重派生。 */
+export function sourceTagsOf(word, sense, index) {
+  const explicit = asTagList(word && word.sourceTags);
+  if (explicit.length) return explicit.slice(0, 4);
+  const units = sense ? senseUnitsOf(sense.id, index) : ((word && word.senses) || []).reduce(function (acc, s) {
+    return acc.concat(senseUnitsOf(s.id, index));
+  }, []);
+  const seen = new Set();
+  units.forEach(function (u) {
+    const src = String((u.example && u.example.source) || '').replace(/[《》]/g, '').trim();
+    if (src) seen.add(src);
+  });
+  return Array.from(seen).slice(0, 4);
+}
+
+/** 错题的知识类型归类（用于错词本按知识类型筛选与高频错误统计）。 */
+export const WRONG_TYPES = Object.freeze([
+  '全部', '未掌握', '已掌握', '成分判断', '义译理解', '古今异义', '词类活用', '特殊句式', '出处篇目'
+]);
+
+export function wrongTypeOf(record, unit) {
+  if (!record) return '义译理解';
+  const explicit = record.knowledgeType;
+  if (explicit && WRONG_TYPES.indexOf(explicit) >= 0 && explicit !== '全部') return explicit;
+  const ex = (unit && unit.example) || {};
+  const word = (unit && unit.word) || {};
+  const sense = (unit && unit.sense) || {};
+  if (ex.exam && /出处|篇目/.test(String(record.wrongNote || ''))) return '出处篇目';
+  if (record.wrongStep === 'Q1') return '成分判断';
+  const notes = senseNotes(word, sense);
+  if (notes.ancient.items.length) return '古今异义';
+  if (notes.flex.items.length) return '词类活用';
+  if (Array.isArray(word.relatedPatterns) && word.relatedPatterns.length) return '特殊句式';
+  return '义译理解';
+}
+
+/* ------------------------------------------------------------------ *
+ * 简化 SM-2 的可解释提示与统计（遗忘率 / 周报）
+ * ------------------------------------------------------------------ */
+export function nextReviewLabel(rec, now) {
+  const ts = Number(now || Date.now());
+  const due = rec && Number(rec.due);
+  if (!due || !Number.isFinite(due)) return '待学 · 首次作答后安排温习';
+  const diff = due - ts;
+  if (diff <= 0) return '已到期 · 现在可以温习';
+  const mins = Math.round(diff / 60000);
+  if (mins < 60) return '下次温习：' + Math.max(1, mins) + ' 分钟后';
+  const days = diff / 86400000;
+  if (days < 1) return '下次温习：约 ' + (diff / 3600000).toFixed(1) + ' 小时后';
+  return '下次温习：' + (days >= 1.5 ? Math.round(days) : 1) + ' 天后';
+}
+
+/** 近 N 天遗忘率：未按两问全对作答占比。返回 0~100 的整数百分比。 */
+export function forgettingRate(studyLog, days, now) {
+  const windowDays = Number(days || 7);
+  const ts = Number(now || Date.now());
+  const start = ts - windowDays * 86400000;
+  const log = (Array.isArray(studyLog) ? studyLog : []).filter(function (e) {
+    return e && Number(e.ts || 0) >= start;
+  });
+  const forgot = log.filter(function (e) { return Number(e.score || 0) < 2; }).length;
+  const reviews = log.filter(function (e) { return !!e.wasReview; }).length;
+  return {
+    total: log.length,
+    forgot: forgot,
+    rate: log.length ? Math.round((forgot / log.length) * 100) : 0,
+    reviews: reviews
+  };
+}
+
+/** 纯本地学习周报（近 7 天）：不联网、不上传、不引入外部库。 */
+export function weeklyReport(appData, now) {
+  const ts = Number(now || Date.now());
+  const log = Array.isArray(appData.studyLog) ? appData.studyLog : [];
+  const start = ts - 7 * 86400000;
+  const week = log.filter(function (e) { return e && Number(e.ts || 0) >= start; });
+  const idx = appData.index || {};
+  const progress = appData.progress || {};
+  const mastered = appData.mastered || {};
+  const senses = Array.isArray(idx.allSenses) ? idx.allSenses : [];
+  const masteredSenses = senses.filter(function (s) {
+    return !!mastered[s.id] || senseMastery(s.id, progress, mastered, idx).mastered;
+  }).length;
+  const words = Array.isArray(appData.words) ? appData.words : [];
+  const masteredWords = words.filter(function (w) {
+    return wordMastery(w, progress, mastered, idx).mastered;
+  }).length;
+  const fr = forgettingRate(week, 7, ts);
+  const typeCounts = {};
+  const wrongItems = Array.isArray(appData.wrongItems) ? appData.wrongItems : [];
+  wrongItems.forEach(function (it) {
+    const t = wrongTypeOf(it, idx.exampleById ? idx.exampleById[it.exampleId] : null);
+    if (t === '未掌握' || t === '已掌握' || t === '全部') return;
+    typeCounts[t] = (typeCounts[t] || 0) + 1;
+  });
+  const topTypes = Object.keys(typeCounts).sort(function (a, b) { return typeCounts[b] - typeCounts[a]; }).slice(0, 3);
+  const dates = Array.from(new Set(week.map(function (e) { return e.date; }).filter(Boolean)));
+  return {
+    days: 7,
+    masteredWords: masteredWords,
+    masteredSenses: masteredSenses,
+    answered: week.length,
+    wrongAdded: week.filter(function (e) { return Number(e.score || 0) < 2; }).length,
+    reviews: fr.reviews,
+    forgettingRate: fr.rate,
+    topKnowledgeTypes: topTypes,
+    activeDays: dates.length,
+    streak: computeStreak(log),
+    wrongTotal: wrongItems.length
+  };
+}
+
+export function weeklyReportText(r) {
+  return [
+    '背文雁 · 本地学习周报（近 ' + r.days + ' 天）',
+    '已掌握词：' + r.masteredWords + ' 个 · 已掌握义项：' + r.masteredSenses + ' 个',
+    '本周作答：' + r.answered + ' 题 · 温习：' + r.reviews + ' 题 · 新增错词：' + r.wrongAdded + ' 条',
+    '遗忘率：' + r.forgettingRate + '%（未按两问全对占比）',
+    '高频错误知识类型：' + (r.topKnowledgeTypes.length ? r.topKnowledgeTypes.join('、') : '暂无'),
+    '连续学习：' + r.streak + ' 天 · 本周活跃 ' + r.activeDays + ' 天'
+  ].join('\n');
+}
+
+/* ------------------------------------------------------------------ *
+ * Q2 填空的「常见同义表述」模糊匹配（保留答案唯一性提示）
+ *   规则：① 先走原严格等价；② 去掉「相当于 / 译为 / 含义是 / 指 / 表示 / 即」
+ *   等提示前缀与括号说明后再比对；③ 仅当清洗后长度 >= 2 时允许 1 字差异或
+ *   互为包含，避免单字乱命中。判为 approximate 时 UI 明示标准义译。
+ * ------------------------------------------------------------------ */
+const FUZZY_PREFIX = /^(相当于|含义是|译为|解释为|指的是|表示|指|即|就是|同|等于)+/;
+
+export function fuzzyModernEquivalent(input, correctModern) {
+  const strict = isModernAnswerEquivalent(input, correctModern);
+  if (strict) return { ok: true, approximate: false };
+  const clean = function (s) {
+    return normalizeAnswer(String(s == null ? '' : s).replace(FUZZY_PREFIX, ''));
+  };
+  const a = clean(input);
+  if (a.length < 2) return { ok: false, approximate: false };
+  const raw = String(correctModern == null ? '' : correctModern);
+  const variants = raw.split(/[/、,，]/).map(clean).filter(Boolean);
+  const hit = variants.some(function (v) {
+    if (v.length < 2) return false;
+    if (v === a) return true;
+    if (a.indexOf(v) >= 0 || v.indexOf(a) >= 0) return true;
+    if (Math.abs(a.length - v.length) <= 1 && editDistance(a, v) <= 1) return true;
+    return false;
+  });
+  return { ok: hit, approximate: hit };
 }

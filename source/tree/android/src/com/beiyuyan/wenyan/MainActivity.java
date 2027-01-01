@@ -31,6 +31,7 @@ import java.io.FileNotFoundException;
 import java.io.InputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
+import java.security.MessageDigest;
 import java.util.Locale;
 import java.util.regex.Matcher;
 
@@ -115,6 +116,9 @@ public final class MainActivity extends Activity {
     /** 下载文件名固定，避免中文路径 / 特殊字符带来的编码问题。 */
     private static final String APK_FILE_NAME = "update.apk";
 
+    /** 临时下载文件：校验通过后才改名为最终 APK，避免安装器读到残缺包。 */
+    private static final String APK_PART_FILE_NAME = "update.apk.part";
+
     /** 系统安装器要求的 APK MIME。 */
     private static final String APK_MIME = "application/vnd.android.package-archive";
 
@@ -159,9 +163,7 @@ public final class MainActivity extends Activity {
         // JS 接口必须在任何页面加载之前注册。
         configureWebView(webView);
 
-        // TTS 初始化是异步的：未就绪时 WenyanTTS.speak 会直接回调 onEnd，
-        // 朗读序列不会卡死；就绪后每段结束由 UtteranceProgressListener 驱动推进。
-        initTextToSpeech();
+        // 听读功能已下线：不再初始化或注入原生 TTS 接口，保留 TtsBridge 类仅为最小兼容层。
         loadPage();
     }
 
@@ -188,16 +190,14 @@ public final class MainActivity extends Activity {
         settings.setAllowFileAccessFromFileURLs(true);
         settings.setAllowUniversalAccessFromFileURLs(true);
 
-        // 听读引擎自动连播；固定文字缩放，避免系统字体设置破坏排版。
-        settings.setMediaPlaybackRequiresUserGesture(false);
+        // 固定文字缩放，避免系统字体设置破坏排版。
         settings.setTextZoom(100);
 
-        // 所有导航留在壳内，不跳出外部浏览器；WebChromeClient 支撑页面能力与朗读。
+        // 所有导航留在壳内，不跳出外部浏览器。
         web.setWebViewClient(new WebViewClient());
         web.setWebChromeClient(new WebChromeClient());
 
-        // 暴露原生 TTS、外部浏览器、音量键控制、数据备份与应用内更新接口；必须早于 loadDataWithBaseURL。
-        web.addJavascriptInterface(new TtsBridge(), JS_INTERFACE_NAME);
+        // 暴露外部浏览器、音量键控制、数据备份、应用内更新与返回键桥接；必须早于 loadDataWithBaseURL。
         web.addJavascriptInterface(new ExternalBridge(), JS_EXTERNAL_NAME);
         web.addJavascriptInterface(new VolumeBridge(), JS_VOLUME_NAME);
         web.addJavascriptInterface(new BackupBridge(), JS_BACKUP_NAME);
@@ -263,14 +263,13 @@ public final class MainActivity extends Activity {
     }
 
     /**
-     * 读取三个资产，把兼容层脚本插到 {@code <head>} 之后，再用
+     * 读取资产，把兼容层脚本插到 {@code <head>} 之后，再用
      * {@link WebView#loadDataWithBaseURL} 以原始 file:// 源加载。
      *
      * <p>注入顺序（严格早于页面内联 React 脚本）：
      * ① 把注入块源码转义后挂到 {@code window.__WENYAN_BOOTSTRAP__}；
-     * ② {@code tts-bridge.js}；③ {@code update-config.js}。
-     * 页面朗读引擎 {@code new j0} 在内联脚本的模块初始化阶段执行，②必须早于它；
-     * ③必须早于 {@code src/update.js} 读取 {@code window.__UPDATE_BASE__}。
+     * ② {@code update-config.js}，须早于 {@code src/update.js} 读取
+     *    {@code window.__UPDATE_BASE__}。听读兼容层已停止注入。
      *
      * <p>绝不使用 shouldInterceptRequest：部分 WebView 版本对 file:// 主文档不触发拦截。
      */
@@ -278,10 +277,8 @@ public final class MainActivity extends Activity {
         String patched = null;
         try {
             String html = readAsset(ASSET_INDEX);
-            String bridge = readAsset(ASSET_TTS_BRIDGE);
             String config = readAsset(ASSET_UPDATE_CONFIG);
-            String bootstrap = "<script>\n" + bridge + "\n</script>\n"
-                    + "<script>\n" + config + "\n</script>";
+            String bootstrap = "<script>\n" + config + "\n</script>";
             String bootstrapStore = "<script>window.__WENYAN_BOOTSTRAP__ = "
                     + toJsStringLiteral(bootstrap) + ";</script>";
             String injection = bootstrapStore + "\n" + bootstrap;
@@ -467,7 +464,7 @@ public final class MainActivity extends Activity {
     /**
      * 用系统浏览器 / Intent 打开官网下载页。
      *
-     * <p>P0 不做应用内静默安装，不申请 REQUEST_INSTALL_PACKAGES：下载与安装
+     * <p>非静默安装：下载并校验通过后调起系统安装器；用户仍需在系统界面确认。
      * 全部交给系统浏览器与系统安装器完成。仅接受 http/https，拒绝其它 scheme。
      */
     private final class ExternalBridge {
@@ -689,11 +686,12 @@ public final class MainActivity extends Activity {
     }
 
     /**
-     * 应用内更新桥：网页调用 {@code WenyanUpdate.download(url)} 后，在后台线程用
-     * {@link HttpURLConnection} 直接把 APK 下到 App 私有目录，边下边通过
-     * {@code window.__wenyanApkProgress(percent, status)} 把进度回传页面；下载完成
-     * 即用 {@code content://} 调起系统安装器（用户仍需点一次「安装」，Android 不允许
-     * 静默安装）。全程无需浏览器跳转，比「跳官网下载页手动下载」短得多、速度感更快。
+     * 应用内更新桥：网页调用 {@code WenyanUpdate.downloadVerified(...)} 后，在后台线程用
+     * {@link HttpURLConnection} 把 APK 下到 App 私有目录的临时文件，流式计算 SHA-256 并
+     * 核对清单 apkSha256 / apkSize；校验通过才改名为最终 APK 并用 {@code content://}
+     * 调起系统安装器。校验失败删除临时文件、自动切换备用源；两源均失败则回调
+     * {@code verify_failed}，绝不调起安装器。进度与状态经
+     * {@code window.__wenyanApkProgress(percent, status)} 实时回传页面。
      */
     private final class UpdateBridge {
 
@@ -738,16 +736,26 @@ public final class MainActivity extends Activity {
             });
         }
 
-        /**
-         * @param url 清单里的 APK 直链（相对路径已在前端 resolve 成绝对地址）
-         */
+        /** 旧接口兼容层：无期望哈希时仍走临时文件与安装流程，新客户端请调用 downloadVerified。 */
         @JavascriptInterface
         public void download(String url) {
-            if (url == null || url.trim().isEmpty()) {
-                report(-1, "error");
-                return;
-            }
-            final String target = url.trim();
+            downloadVerified(url, "", "", -1L);
+        }
+
+        /**
+         * 带完整性校验的应用内下载。
+         *
+         * @param primaryUrl   主源直链（清单 apkUrlCdn 或 apkUrl）
+         * @param fallbackUrl  备用源直链（可空）
+         * @param expectedSha  清单 apkSha256（64 位十六进制，可空时仅校验大小）
+         * @param expectedSize 清单 apkSize（>0 时校验）
+         */
+        @JavascriptInterface
+        public void downloadVerified(String primaryUrl, String fallbackUrl,
+                                     String expectedSha, long expectedSize) {
+            final String sha = expectedSha == null ? "" : expectedSha.trim().toLowerCase(Locale.ROOT);
+            final long size = expectedSize > 0 ? expectedSize : -1L;
+            final String[] sources = { primaryUrl, fallbackUrl };
             new Thread(() -> {
                 File dir = apkDir();
                 if (dir == null) {
@@ -755,50 +763,100 @@ public final class MainActivity extends Activity {
                     report(-1, "error");
                     return;
                 }
-                File out = new File(dir, APK_FILE_NAME);
-                // 覆盖旧包，避免残留文件导致安装器读到旧 APK。
-                if (out.exists() && !out.delete()) { /* 忽略，写入时覆盖 */ }
-                HttpURLConnection conn = null;
-                InputStream in = null;
-                FileOutputStream fos = null;
-                try {
-                    conn = (HttpURLConnection) new URL(target).openConnection();
-                    conn.setConnectTimeout(15000);
-                    conn.setReadTimeout(20000);
-                    conn.setInstanceFollowRedirects(true);
-                    conn.setRequestProperty("Accept-Encoding", "identity");
-                    final int code = conn.getResponseCode();
-                    if (code < 200 || code >= 300) throw new IOException("HTTP " + code);
-                    final long total = conn.getContentLength();
-                    in = conn.getInputStream();
-                    fos = new FileOutputStream(out);
-                    byte[] buf = new byte[16384];
-                    long got = 0;
-                    long lastPct = -1;
-                    int n;
-                    while ((n = in.read(buf)) > 0) {
-                        fos.write(buf, 0, n);
-                        got += n;
-                        if (total > 0) {
-                            long pct = (got * 100) / total;
-                            if (pct != lastPct) {
-                                lastPct = pct;
-                                report((int) pct, "downloading");
-                            }
+                File part = new File(dir, APK_PART_FILE_NAME);
+                File finalApk = new File(dir, APK_FILE_NAME);
+                boolean sawVerifyFail = false;
+                for (String raw : sources) {
+                    if (raw == null || raw.trim().isEmpty()) continue;
+                    String target = raw.trim();
+                    try {
+                        URL u = new URL(target);
+                        String proto = u.getProtocol();
+                        if (!"http".equals(proto) && !"https".equals(proto)) continue;
+                    } catch (Exception ignored) {
+                        continue;
+                    }
+                    if (!downloadAndVerify(target, part, sha, size)) {
+                        sawVerifyFail = true;
+                        continue;
+                    }
+                    if (finalApk.exists() && !finalApk.delete()) { /* 尝试重命名覆盖 */ }
+                    if (part.renameTo(finalApk)) {
+                        install(finalApk);
+                        return;
+                    }
+                    sawVerifyFail = true;
+                    cleanup(part);
+                }
+                report(-1, sawVerifyFail ? "verify_failed" : "error");
+            }).start();
+        }
+
+        /** 下载到临时文件并流式计算 SHA-256；大小或哈希不匹配一律删除并返回 false。 */
+        private boolean downloadAndVerify(String target, File part, String sha, long size) {
+            HttpURLConnection conn = null;
+            InputStream in = null;
+            FileOutputStream fos = null;
+            try {
+                cleanup(part);
+                conn = (HttpURLConnection) new URL(target).openConnection();
+                conn.setConnectTimeout(15000);
+                conn.setReadTimeout(20000);
+                conn.setInstanceFollowRedirects(true);
+                conn.setRequestProperty("Accept-Encoding", "identity");
+                final int code = conn.getResponseCode();
+                if (code < 200 || code >= 300) throw new IOException("HTTP " + code);
+                final long total = conn.getContentLength();
+                MessageDigest digest = sha.isEmpty() ? null : MessageDigest.getInstance("SHA-256");
+                in = conn.getInputStream();
+                fos = new FileOutputStream(part);
+                byte[] buf = new byte[16384];
+                long got = 0;
+                long lastPct = -1;
+                int n;
+                while ((n = in.read(buf)) > 0) {
+                    fos.write(buf, 0, n);
+                    if (digest != null) digest.update(buf, 0, n);
+                    got += n;
+                    if (total > 0) {
+                        long pct = (got * 100) / total;
+                        if (pct != lastPct) {
+                            lastPct = pct;
+                            report((int) pct, "downloading");
                         }
                     }
-                    fos.flush();
-                    report(100, "downloading");
-                    install(out);
-                } catch (Exception ignored) {
-                    report(-1, "error");
-                    try { if (out.exists()) out.delete(); } catch (Exception ignored2) { /* 忽略 */ }
-                } finally {
-                    try { if (fos != null) fos.close(); } catch (Exception ignored) { /* 忽略 */ }
-                    try { if (in != null) in.close(); } catch (Exception ignored) { /* 忽略 */ }
-                    try { if (conn != null) conn.disconnect(); } catch (Exception ignored) { /* 忽略 */ }
                 }
-            }).start();
+                fos.flush();
+                report(100, digest == null ? "downloading" : "verifying");
+                if (size > 0 && got != size) {
+                    cleanup(part);
+                    return false;
+                }
+                if (digest != null && !sha.equals(hexOf(digest.digest()))) {
+                    cleanup(part);
+                    return false;
+                }
+                return true;
+            } catch (Exception ignored) {
+                cleanup(part);
+                return false;
+            } finally {
+                try { if (fos != null) fos.close(); } catch (Exception ignored) { /* 忽略 */ }
+                try { if (in != null) in.close(); } catch (Exception ignored) { /* 忽略 */ }
+                try { if (conn != null) conn.disconnect(); } catch (Exception ignored) { /* 忽略 */ }
+            }
+        }
+
+        /** 删除临时文件，失败不留半包。 */
+        private void cleanup(File file) {
+            try { if (file.exists()) file.delete(); } catch (Exception ignored) { /* 忽略 */ }
+        }
+
+        /** 字节数组转小写十六进制 SHA-256。 */
+        private String hexOf(byte[] bytes) {
+            StringBuilder sb = new StringBuilder(bytes.length * 2);
+            for (byte b : bytes) sb.append(String.format(Locale.ROOT, "%02x", b & 0xff));
+            return sb.toString();
         }
 
         /** 当前环境是否支持应用内安装（页面据此决定走软件内下载还是跳官网）。 */

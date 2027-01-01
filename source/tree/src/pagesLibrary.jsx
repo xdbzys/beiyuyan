@@ -7,12 +7,43 @@
  */
 import React, { useEffect, useMemo, useState } from 'react';
 import {
-  appTip, categoryCount, CROSS_CATEGORY, EXTRA_WORDS, matchTextUnit, polyphoneOf, posGroups, relatedOf,
-  senseMastery, senseUnitsOf, shortModern, texts, useApp, wordInCategory
+  appTip, categoryCount, CROSS_CATEGORY, dateKey, EXTRA_WORDS, knowledgeTypesOf, loadJSON,
+  matchTextUnit, nextReviewLabel, polyphoneOf, posGroups, relatedOf, saveJSON, senseMastery,
+  senseUnitsOf, shortModern, sortedSenses, texts, useApp, wordInCategory, WRONG_TYPES, wrongTypeOf
 } from './core.js';
 import {
-  AnswerBox, ChipRow, ExampleCard, Icon, Segmented, WordCard
+  AnswerBox, ChipRow, EmptyState, ExampleCard, Icon, KnowledgeTags, PageTip, Segmented, Tag, WordCard
 } from './ui.jsx';
+
+const RECENT_KEY = 'byy_recent_words';
+const WRONG_FILTER_KEY = 'byy_wrong_filter';
+const WRONG_SORTS = [
+  { value: 'count', label: '错误最多' },
+  { value: 'recent', label: '最近错误' },
+  { value: 'source', label: '按篇目' }
+];
+
+function recentWords() {
+  try {
+    const arr = JSON.parse(window.localStorage.getItem(RECENT_KEY) || '[]');
+    return Array.isArray(arr) ? arr.slice(0, 20) : [];
+  } catch (e) { return []; }
+}
+function rememberWord(id) {
+  if (!id) return;
+  const next = [id].concat(recentWords().filter(function (x) { return x !== id; })).slice(0, 20);
+  try { window.localStorage.setItem(RECENT_KEY, JSON.stringify(next)); } catch (e) { /* 忽略 */ }
+}
+function loadWrongFilter() {
+  const dflt = { filter: '全部', sort: 'recent' };
+  try {
+    const v = JSON.parse(window.localStorage.getItem(WRONG_FILTER_KEY) || 'null');
+    return v && typeof v === 'object' ? Object.assign({}, dflt, v) : dflt;
+  } catch (e) { return dflt; }
+}
+function saveWrongFilter(v) {
+  try { window.localStorage.setItem(WRONG_FILTER_KEY, JSON.stringify(v)); } catch (e) { /* 忽略 */ }
+}
 
 /* ------------------------------------------------------------------ *
  * 错词记录按词归拢：词库「错词本」板块与底部「错词本」Tab 共用同一口径
@@ -28,6 +59,48 @@ function groupWrongItems(items, index) {
   return Array.from(map.values());
 }
 
+/** 错词本筛选与排序控件（状态持久化到 byy_wrong_filter）。 */
+function WrongFilterBar(props) {
+  return (
+    <div className="wrongFilterBar">
+      <ChipRow
+        items={WRONG_TYPES.map(function (t) { return { value: t, label: t }; })}
+        value={props.filter}
+        onChange={props.onFilter}
+      />
+      <Segmented options={WRONG_SORTS} value={props.sort} onChange={props.onSort} />
+    </div>
+  );
+}
+
+/** 按知识类型 / 掌握状态筛选错题行并排序，返回可重测的练习单元数组。 */
+function selectWrongRows(items, index, mastered, filter, sort) {
+  const rows = [];
+  (Array.isArray(items) ? items : []).forEach(function (it) {
+    const unit = index.exampleById[it.exampleId];
+    if (!unit) return;
+    const type = wrongTypeOf(it, unit);
+    const isMastered = !!mastered[it.senseId];
+    if (filter === '未掌握' && isMastered) return;
+    if (filter === '已掌握' && !isMastered) return;
+    if (filter !== '全部' && filter !== '未掌握' && filter !== '已掌握' && type !== filter) return;
+    rows.push({ record: it, unit: unit, type: type, isMastered: isMastered });
+  });
+  const sorted = rows.slice().sort(function (a, b) {
+    if (sort === 'count') {
+      const d = Number(b.record.wrongCount || 0) - Number(a.record.wrongCount || 0);
+      if (d) return d;
+    } else if (sort === 'source') {
+      const sa = String(a.unit.example && a.unit.example.source || '');
+      const sb = String(b.unit.example && b.unit.example.source || '');
+      const c = sa.localeCompare(sb, 'zh');
+      if (c) return c;
+    }
+    return Number(b.record.ts || 0) - Number(a.record.ts || 0);
+  });
+  return sorted;
+}
+
 /**
  * 词库里的「错词本」板块（与实词库 / 虚词库并列）。
  * 内容口径与底部「错词本」一致：按词归拢、可查看解析 / 温习 / 移除；
@@ -37,8 +110,12 @@ function WrongLibraryView() {
   const app = useApp();
   const [expanded, setExpanded] = useState(null);
   const [query, setQuery] = useState('');
+  const [wf, setWf] = useState(loadWrongFilter);
   const items = Array.isArray(app.wrongItems) ? app.wrongItems : [];
   const groups = useMemo(function () { return groupWrongItems(items, app.index); }, [items, app.index]);
+  const rows = useMemo(function () {
+    return selectWrongRows(items, app.index, app.mastered, wf.filter, wf.sort);
+  }, [items, app.index, app.mastered, wf.filter, wf.sort]);
 
   const filtered = useMemo(function () {
     const q = String(query || '').trim();
@@ -52,28 +129,36 @@ function WrongLibraryView() {
     });
   }, [groups, query]);
 
+  function patchWf(patch) {
+    const next = Object.assign({}, wf, patch);
+    setWf(next);
+    saveWrongFilter(next);
+  }
   function startReview(units) {
     const list = units.filter(Boolean);
-    if (!list.length) { appTip('当前没有可温习的错题', '错词本'); return; }
+    if (!list.length) { appTip('当前筛选下没有可温习的错题', '错词本'); return; }
     app.startReview(list);
   }
+  const visibleKeys = new Set(filtered.reduce(function (acc, g) {
+    return acc.concat(g.items.map(function (r) { return r.record.key; }));
+  }, []));
 
   return (
     <div className="wrongLibraryView">
+      <PageTip id="wrong" autoCloseMs={4000} />
       <div className="librarySubBar">
         <div className="searchInputWrap inline">
           <Icon name="search" size={16} />
           <input className="searchInput" value={query} onChange={function (e) { setQuery(e.target.value); }} placeholder="搜索错字 / 例句" />
         </div>
       </div>
+      <WrongFilterBar filter={wf.filter} sort={wf.sort}
+        onFilter={function (v) { patchWf({ filter: v }); }}
+        onSort={function (v) { patchWf({ sort: v }); }} />
       <div className="errorActions">
-        {/* 全部错题不再单独做「一键温习」：错题已汇编为「错词本」，
-            与实词 / 虚词并列，直接在背诵页选择即可成套温习。 */}
         <button className="primary" onClick={function () {
-          app.setNav({ learnCategory: '错词' });
-          app.setTab('learn');
-          appTip('已切到背诵页「错词本」，可成套温习全部错题', '错词本');
-        }}><Icon name="learn" size={15} /> 去背诵页成套温习错题</button>
+          startReview(rows.map(function (r) { return r.unit; }));
+        }}><Icon name="refresh" size={15} /> 错词重测（{rows.length} 条）</button>
         <button className="dangerGhost" onClick={function () {
           app.askConfirm('清空错词本', '将删除全部 ' + items.length + ' 条错题记录，此操作不可撤销。', function () {
             app.setWrongItems([]);
@@ -83,14 +168,23 @@ function WrongLibraryView() {
       </div>
 
       {filtered.length ? filtered.map(function (g) {
+        const groupRows = g.items.filter(function (r) {
+          if (!visibleKeys.has(r.record.key)) return false;
+          if (wf.filter === '未掌握' && app.mastered[r.unit.senseId]) return false;
+          if (wf.filter === '已掌握' && !app.mastered[r.unit.senseId]) return false;
+          if (wf.filter !== '全部' && wf.filter !== '未掌握' && wf.filter !== '已掌握'
+            && wrongTypeOf(r.record, r.unit) !== wf.filter) return false;
+          return true;
+        });
+        if (!groupRows.length) return null;
         return (
           <div className="errorSection" key={g.wordId}>
             <div className="errorSectionTitle">
-              {g.word.char} <span className="muted">（{g.items.length} 条）</span>
+              {g.word.char} <span className="muted">（{groupRows.length} 条）</span>
               <button className="smallBtn titleBtn" onClick={function () { app.openDetail(g.wordId); }}>查看词条</button>
-              <button className="smallBtn titleBtn" onClick={function () { startReview(g.items.map(function (r) { return r.unit; })); }}>温习这个词</button>
+              <button className="smallBtn titleBtn" onClick={function () { startReview(groupRows.map(function (r) { return r.unit; })); }}>温习这个词</button>
             </div>
-            {g.items.map(function (row) {
+            {groupRows.map(function (row) {
               const it = row.record;
               const u = row.unit;
               const isOpen = expanded === it.key;
@@ -101,10 +195,11 @@ function WrongLibraryView() {
                     unit={u}
                     reveal={isOpen}
                     badge={stepLabel}
-                    footnote={'正确义译：' + u.sense.gloss + ' ｜ 第 ' + (it.box || 1) + ' 档 ｜ 错 ' + (it.wrongCount || 0) + ' 次'}
+                    footnote={'正确义译：' + u.sense.gloss + ' ｜ 错 ' + (it.wrongCount || 0) + ' 次 ｜ 最近 ' + (it.ts ? dateKey(it.ts) : '—') + ' ｜ ' + nextReviewLabel(it, Date.now())}
                     onOpenSource={function (title) { app.openSource(title); }}
                     extra={
                       <React.Fragment>
+                        <Tag tone="type">{wrongTypeOf(it, u)}</Tag>
                         <button className="smallBtn" onClick={function () { setExpanded(isOpen ? null : it.key); }}>{isOpen ? '收起解析' : '查看解析'}</button>
                         <button className="smallBtn" onClick={function () { startReview([u]); }}>温习这条</button>
                         <button className="smallBtn dangerGhost" onClick={function () {
@@ -113,13 +208,13 @@ function WrongLibraryView() {
                       </React.Fragment>
                     }
                   />
-                  {isOpen ? <AnswerBox word={g.word} sense={u.sense} patternIds={g.word.relatedPatterns} /> : null}
+                  {isOpen ? <AnswerBox word={g.word} sense={u.sense} example={u} patternIds={g.word.relatedPatterns} /> : null}
                 </div>
               );
             })}
           </div>
         );
-      }) : <div className="empty">错词本是空的。答错任意一问会按「例句 + 义译」自动收录到这里。</div>}
+      }) : <EmptyState kind="wrong" onAction={function () { app.setTab('learn'); }} />}
     </div>
   );
 }
@@ -135,8 +230,20 @@ export function LibraryPage() {
   });
   const [pos, setPos] = useState('all');
   const [onlyMastered, setOnlyMastered] = useState(false);
+  const [queryInput, setQueryInput] = useState('');
   const [query, setQuery] = useState('');
+  const [recent, setRecent] = useState(recentWords);
   const detailId = app.nav.detailWordId;
+
+  // 搜索防抖 200ms：输入流畅，不逐字重算全库
+  useEffect(function () {
+    const timer = setTimeout(function () { setQuery(queryInput); }, 200);
+    return function () { clearTimeout(timer); };
+  }, [queryInput]);
+  // 从词条详情返回时刷新「最近查看」chips（WordDetail 打开时写入 localStorage）
+  useEffect(function () {
+    setRecent(recentWords());
+  }, [detailId]);
 
   const posList = useMemo(function () { return posGroups(libraryType); }, [libraryType]);
 
@@ -162,8 +269,12 @@ export function LibraryPage() {
     const q = String(query || '').trim();
     if (!q) return wordsInScope;
     return wordsInScope.filter(function (w) {
+      const sources = (w.senses || []).reduce(function (acc, s) {
+        return acc.concat((s.examples || []).map(function (e) { return e.source || ''; }));
+      }, []);
       const hay = [w.char, w.pinyin, w.pos, w.summary]
         .concat((w.senses || []).map(function (s) { return s.gloss + ' ' + s.modern; }))
+        .concat(sources)
         .join(' ');
       return hay.indexOf(q) >= 0;
     });
@@ -173,6 +284,9 @@ export function LibraryPage() {
     return { 实词: categoryCount('实词', app.words), 虚词: categoryCount('虚词', app.words) };
   }, [app.words]);
   const wrongTotal = Array.isArray(app.wrongItems) ? app.wrongItems.length : 0;
+  const recentWordList = useMemo(function () {
+    return recent.map(function (id) { return app.index.wordById[id]; }).filter(Boolean).slice(0, 8);
+  }, [recent, app.index]);
 
   if (detailId) return <WordDetail wordId={detailId} />;
 
@@ -218,12 +332,25 @@ export function LibraryPage() {
             />
           </div>
 
+          {recentWordList.length ? (
+            <div className="recentChips" aria-label="最近查看">
+              <span className="posFilterLabel">最近查看</span>
+              {recentWordList.map(function (w) {
+                return (
+                  <button key={w.id} className="recentChip byy-tap" onClick={function () { app.openDetail(w.id); }}>
+                    {w.char}
+                  </button>
+                );
+              })}
+            </div>
+          ) : null}
+
           <div className="librarySubBar">
             <div className="searchInputWrap inline">
               <Icon name="search" size={16} />
-              <input className="searchInput" value={query} onChange={function (e) { setQuery(e.target.value); }} placeholder="搜索单字 / 拼音 / 释义" />
+              <input className="searchInput" value={queryInput} onChange={function (e) { setQueryInput(e.target.value); }} placeholder="搜索单字 / 拼音 / 释义 / 篇目" />
             </div>
-            <button className={'smallBtn' + (onlyMastered ? ' on' : '')} onClick={function () { setOnlyMastered(!onlyMastered); }} title="只看有已掌握义项的词">
+            <button className={'smallBtn byy-tap' + (onlyMastered ? ' on' : '')} onClick={function () { setOnlyMastered(!onlyMastered); }} title="只看有已掌握义项的词">
               已掌握
             </button>
           </div>
@@ -234,7 +361,11 @@ export function LibraryPage() {
                 return <WordCard key={w.id} word={w} onClick={function () { app.openDetail(w.id); }} />;
               })}
             </div>
-          ) : <div className="empty">没有匹配的词条，请调整搜索词或切换词性。</div>}
+          ) : (
+            <EmptyState kind="library" onAction={function () {
+              setQueryInput(''); setQuery(''); setPos('all'); setOnlyMastered(false);
+            }} />
+          )}
         </React.Fragment>
       )}
     </section>
@@ -248,11 +379,28 @@ export function WordDetail(props) {
   const app = useApp();
   const [openSense, setOpenSense] = useState(null);
   const [senseFilter, setSenseFilter] = useState('all');
+  const [ktFilter, setKtFilter] = useState('全部');
+  useEffect(function () {
+    rememberWord(props.wordId);
+    setOpenSense(null);
+    setSenseFilter('all');
+    setKtFilter('全部');
+  }, [props.wordId]);
   const word = app.index.wordById[props.wordId];
-  if (!word) return <div className="empty">未找到该词条，请返回词库重新选择。</div>;
+  if (!word) return <EmptyState kind="library" onAction={app.closeDetail} />;
 
-  const senses = (Array.isArray(word.senses) ? word.senses : [])
+  const senses = sortedSenses(word, app.index)
     .map(function (s) { return app.index.senseById[s.id] || s; });
+  const ktSet = new Set();
+  (Array.isArray(word.senses) ? word.senses : []).forEach(function (s) {
+    const full = app.index.senseById[s.id] || s;
+    knowledgeTypesOf(word, full, app.index).forEach(function (t) { ktSet.add(t); });
+  });
+  const ktList = ['全部'].concat(Array.from(ktSet));
+  const firstSrsUnit = senses.reduce(function (found, s) {
+    if (found) return found;
+    return senseUnitsOf(s.id, app.index).find(function (u) { return !!app.srs[u.unitId]; }) || null;
+  }, null);
   const poly = polyphoneOf(word.char);
   const ancient = word.ancientModern && word.ancientModern.has ? (word.ancientModern.items || []) : [];
   const flex = word.flexUsage && word.flexUsage.has ? (word.flexUsage.items || []) : [];
@@ -314,7 +462,13 @@ export function WordDetail(props) {
             {ancient.length ? <span className="guTag">古今异义</span> : null}
             {flex.length ? <span className="flexTag">词类活用</span> : null}
           </div>
-          <p className="muted">{senses.length} 个义译 · 已掌握 {masteredCount}/{senses.length}</p>
+          <p className="muted">{senses.length} 个义译 · 已掌握 {masteredCount}/{senses.length}
+            {firstSrsUnit ? ' · ' + nextReviewLabel(app.srs[firstSrsUnit.unitId], Date.now()) : ''}</p>
+          <KnowledgeTags word={word} showMissing maxSources={3} />
+          <div className="detailKnowledgeTypes">
+            <span className="posFilterLabel">按知识类型筛选义项</span>
+            <ChipRow items={ktList.map(function (t) { return { value: t, label: t }; })} value={ktFilter} onChange={setKtFilter} />
+          </div>
         </div>
       </div>
 
@@ -349,7 +503,10 @@ export function WordDetail(props) {
       ) : null}
 
       <div className="senseList">
-        {senses.filter(function (s) { return senseFilter === 'all' || s.id === senseFilter; }).map(function (s, i) {
+        {senses.filter(function (s) {
+          return (senseFilter === 'all' || s.id === senseFilter)
+            && (ktFilter === '全部' || knowledgeTypesOf(word, s, app.index).indexOf(ktFilter) >= 0);
+        }).map(function (s, i) {
           const units = senseUnitsOf(s.id, app.index);
           const m = senseMastery(s.id, app.progress, app.mastered, app.index);
           const open = openSense === s.id;
@@ -360,6 +517,9 @@ export function WordDetail(props) {
                 <span className="senseNo">{i + 1}</span>
                 <b className="senseGloss">{s.gloss}</b>
                 <span className="posTag small">{s.pos}</span>
+                {knowledgeTypesOf(word, s, app.index).slice(0, 2).map(function (t) {
+                  return <Tag key={t} tone="type">{t}</Tag>;
+                })}
                 <button
                   className={'masterBtn' + (m.mastered ? ' on' : '')}
                   onClick={function () { toggleMastered(s.id); }}
@@ -467,8 +627,34 @@ export function WordDetail(props) {
         </div>
       ) : null}
 
-      <div className="detailActions">
-        <button className="primary" onClick={function () {
+      <div className="detailActions detailActionBar" role="group" aria-label="词条快捷操作">
+        <button className="smallBtn byy-tap" onClick={function () {
+          const units = senses.reduce(function (acc, s) { return acc.concat(senseUnitsOf(s.id, app.index)); }, []);
+          if (!units.length) { appTip('该词暂无例句可加入错词本', '错词本'); return; }
+          const now = Date.now();
+          app.setWrongItems(function (list) {
+            const existing = new Set((Array.isArray(list) ? list : []).map(function (x) { return x.key; }));
+            const add = units.filter(function (u) { return !existing.has(u.unitId); }).map(function (u) {
+              return {
+                key: u.unitId, wordId: u.wordId, senseId: u.senseId, exampleId: u.exampleId,
+                wordChar: u.word.char, exampleText: u.example.text, wrongStep: 'Q2',
+                ts: now, box: 1, due: now, wrongCount: 1
+              };
+            });
+            return add.concat(Array.isArray(list) ? list : []).slice(0, 500);
+          });
+          appTip('已把该词未收录的例句加入错词本', '错词本');
+        }}><Icon name="flag" size={14} /> 加入错词本</button>
+        <button className={'smallBtn byy-tap' + (masteredCount === senses.length ? ' on' : '')} onClick={function () {
+          const allOn = masteredCount === senses.length;
+          app.setMastered(function (m) {
+            const next = Object.assign({}, m);
+            senses.forEach(function (s) { if (allOn) delete next[s.id]; else next[s.id] = true; });
+            return next;
+          });
+          appTip(allOn ? '已取消该词全部义项的掌握标记' : '已把该词全部义项标记为掌握', '掌握');
+        }}><Icon name="check" size={14} /> {masteredCount === senses.length ? '取消掌握' : '标记已掌握'}</button>
+        <button className="primary byy-tap" onClick={function () {
           app.startReview(app.index.allUnits.filter(function (u) { return u.wordId === word.id; }));
         }}>背诵此词</button>
       </div>
@@ -482,32 +668,42 @@ export function WordDetail(props) {
 export function WrongPage() {
   const app = useApp();
   const [expanded, setExpanded] = useState(null);
+  const [wf, setWf] = useState(loadWrongFilter);
   const items = Array.isArray(app.wrongItems) ? app.wrongItems : [];
 
   const groups = useMemo(function () { return groupWrongItems(items, app.index); }, [items, app.index]);
+  const rows = useMemo(function () {
+    return selectWrongRows(items, app.index, app.mastered, wf.filter, wf.sort);
+  }, [items, app.index, app.mastered, wf.filter, wf.sort]);
 
+  function patchWf(patch) {
+    const next = Object.assign({}, wf, patch);
+    setWf(next);
+    saveWrongFilter(next);
+  }
   function startReview(units) {
     const list = units.filter(Boolean);
-    if (!list.length) { appTip('当前没有可温习的错题', '专项温习'); return; }
+    if (!list.length) { appTip('当前筛选下没有可温习的错题', '专项温习'); return; }
     app.startReview(list);
   }
+  const visibleKeys = new Set(rows.map(function (r) { return r.record.key; }));
 
   return (
     <section className="panel wrongPage">
+      <PageTip id="wrong" autoCloseMs={4000} />
       <div className="libraryHeader">
         <h2>错词本</h2>
         <span className="muted">{items.length} 条错题 · 按词归拢</span>
       </div>
-      <p className="muted">共 {items.length} 条，按词归拢；答对升一档，答错回到第一档。</p>
+      <p className="muted">共 {items.length} 条；按知识类型筛选或按错误次数 / 最近错误 / 篇目排序，答对升一档，答错回到第一档。</p>
+      <WrongFilterBar filter={wf.filter} sort={wf.sort}
+        onFilter={function (v) { patchWf({ filter: v }); }}
+        onSort={function (v) { patchWf({ sort: v }); }} />
 
       <div className="errorActions">
-        {/* 「全部错题温习」已取消：错题汇编为背诵页的「错词本」，
-            与实词 / 虚词并列，直接切过去即可成套温习。 */}
         <button className="primary" onClick={function () {
-          app.setNav({ learnCategory: '错词' });
-          app.setTab('learn');
-          appTip('已切到背诵页「错词本」，可成套温习全部错题', '错词本');
-        }}><Icon name="learn" size={15} /> 去背诵页成套温习错题</button>
+          startReview(rows.map(function (r) { return r.unit; }));
+        }}><Icon name="refresh" size={15} /> 错词重测（{rows.length} 条）</button>
         <button className="dangerGhost" onClick={function () {
           app.askConfirm('清空错词本', '将删除全部 ' + items.length + ' 条错题记录，此操作不可撤销。', function () {
             app.setWrongItems([]);
@@ -516,14 +712,16 @@ export function WrongPage() {
         }}>清空</button>
       </div>
 
-      {groups.length ? groups.map(function (g) {
+      {groups.length && rows.length ? groups.map(function (g) {
+        const groupRows = g.items.filter(function (r) { return visibleKeys.has(r.record.key); });
+        if (!groupRows.length) return null;
         return (
           <div className="errorSection" key={g.wordId}>
             <div className="errorSectionTitle">
-              {g.word.char} <span className="muted">（{g.items.length} 条）</span>
-              <button className="smallBtn titleBtn" onClick={function () { startReview(g.items.map(function (r) { return r.unit; })); }}>温习这个词</button>
+              {g.word.char} <span className="muted">（{groupRows.length} 条）</span>
+              <button className="smallBtn titleBtn" onClick={function () { startReview(groupRows.map(function (r) { return r.unit; })); }}>温习这个词</button>
             </div>
-            {g.items.map(function (row) {
+            {groupRows.map(function (row) {
               const it = row.record;
               const u = row.unit;
               const isOpen = expanded === it.key;
@@ -534,10 +732,11 @@ export function WrongPage() {
                     unit={u}
                     reveal={isOpen}
                     badge={stepLabel}
-                    footnote={'正确义译：' + u.sense.gloss + ' ｜ 第 ' + (it.box || 1) + ' 档 ｜ 错 ' + (it.wrongCount || 0) + ' 次'}
+                    footnote={'正确义译：' + u.sense.gloss + ' ｜ 错 ' + (it.wrongCount || 0) + ' 次 ｜ 最近 ' + (it.ts ? dateKey(it.ts) : '—') + ' ｜ ' + nextReviewLabel(it, Date.now())}
                     onOpenSource={function (title) { app.openSource(title); }}
                     extra={
                       <React.Fragment>
+                        <Tag tone="type">{wrongTypeOf(it, u)}</Tag>
                         <button className="smallBtn" onClick={function () { setExpanded(isOpen ? null : it.key); }}>{isOpen ? '收起解析' : '查看解析'}</button>
                         <button className="smallBtn" onClick={function () { startReview([u]); }}>温习这条</button>
                         <button className="smallBtn dangerGhost" onClick={function () {
@@ -547,14 +746,14 @@ export function WrongPage() {
                     }
                   />
                   {isOpen ? (
-                    <AnswerBox word={g.word} sense={u.sense} patternIds={g.word.relatedPatterns} />
+                    <AnswerBox word={g.word} sense={u.sense} example={u} patternIds={g.word.relatedPatterns} />
                   ) : null}
                 </div>
               );
             })}
           </div>
         );
-      }) : <div className="empty">错词本是空的。答错任意一问会按「例句 + 义译」自动收录到这里。</div>}
+      }) : <EmptyState kind="wrong" onAction={function () { app.setTab('learn'); }} />}
     </section>
   );
 }

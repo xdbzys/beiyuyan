@@ -15,15 +15,66 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   AUTO_NEXT_GAPS, KEYS, ROUND_SIZE, appTip, buildQuestion, buildRoundUnits,
   categoryCount, computeStreak, dateKey, dueCountOf, filterByScope,
-  isModernAnswerEquivalent, masteryStats, nextDue, posGroups, saveJSON,
-  senseMastery, senseUnitsOf, srsUpdate, unitsForFilter, useApp, wordsForFilter
+  fuzzyModernEquivalent, glossesTooClose, masteryStats, nextDue, nextReviewLabel,
+  posGroups, saveJSON, senseMastery, senseUnitsOf, shortModern, shuffleArray,
+  srsUpdate, unitsForFilter, useApp, wordsForFilter
 } from './core.js';
-import { AnswerBox, ChipRow, ExampleCard, Icon, Segmented, WheelPicker } from './ui.jsx';
+import {
+  AnswerBox, ChipRow, EmptyState, ExampleCard, Icon, PageTip, Segmented, WheelPicker
+} from './ui.jsx';
 import { SOUND_PACKS, getSoundPack, playAnswerSound, playPreview, soundPackLabel } from './sound.js';
 import { FlashPanel } from './pagesFlash.jsx';
 import { WordFullBrief } from './wordFull.jsx';
 
 const EMPTY_STATS = { total: 0, full: 0, wrongAdded: 0, bySense: {} };
+/** 断点续学：记住本轮队列 / 游标 / 阶段，刷新或退出软件再进来接着答。 */
+const LEARN_STATE_KEY = 'byy_learn_state';
+
+/** 同类句判断微练习（复用干扰项排除逻辑，每题可回溯词条 / 义项 / 出处）。 */
+function MicroQuiz(props) {
+  const [pick, setPick] = useState(-1);
+  const unit = props.unit;
+  const index = props.index;
+  if (!unit || !index) return null;
+  const same = senseUnitsOf(unit.senseId, index).filter(function (u) {
+    return u.unitId !== unit.unitId && u.example && u.example.text && u.example.text !== unit.example.text;
+  });
+  if (!same.length) return null;
+  const truth = same[0];
+  const pool = index.allUnits.filter(function (u) {
+    return u.senseId !== unit.senseId && u.example && u.example.text
+      && u.example.text !== unit.example.text
+      && !glossesTooClose(u.sense.modern, unit.sense.modern);
+  });
+  const distractors = shuffleArray(pool).filter(function (u, i, arr) {
+    return arr.findIndex(function (x) { return x.example.text === u.example.text; }) === i;
+  }).slice(0, 1);
+  if (!distractors.length) return null;
+  const options = shuffleArray([truth].concat(distractors));
+  return (
+    <div className="microQuizBox">
+      <h4>同类句判断 · 微练习</h4>
+      <p>下列哪一句中的「{unit.word.char}」也表「{shortModern(unit.sense.modern)}」？</p>
+      <div className="microQuizOpts">
+        {options.map(function (u, i) {
+          const isTruth = u.unitId === truth.unitId;
+          const cls = pick < 0 ? '' : (isTruth ? 'right' : (pick === i ? 'wrong' : ''));
+          return (
+            <button key={u.unitId} className={'microQuizOpt byy-tap ' + cls} onClick={function () { setPick(i); }}>
+              <b>{String.fromCharCode(65 + i)}</b> {u.example.text}
+            </button>
+          );
+        })}
+      </div>
+      {pick >= 0 ? (
+        <p className="microQuizResult" role="status" aria-live="polite">
+          {options[pick].unitId === truth.unitId ? '✓ 判断正确' : '✕ 再看出处与义项'} ·
+          正确项「{truth.word.char}」→ {truth.sense.gloss}（{truth.example.source || '未标注出处'}）
+        </p>
+      ) : null}
+    </div>
+  );
+}
 
 export function LearnPage(props) {
   const app = useApp();
@@ -58,10 +109,16 @@ export function LearnPage(props) {
   const [result, setResult] = useState(null);
   const [countdown, setCountdown] = useState(0);
   const [stats, setStats] = useState(EMPTY_STATS);
+  const [fuzzyHint, setFuzzyHint] = useState('');
+  const [rejudged, setRejudged] = useState(false);
 
   const queueRef = useRef([]);
+  const poolEmptyRef = useRef(false);
   const cursorRef = useRef(0);
   const goNextRef = useRef(null);
+  const snapshotRef = useRef(null);
+  const restoredRef = useRef(false);
+  const longPressRef = useRef(null);
 
   useEffect(function () { queueRef.current = queue; }, [queue]);
   useEffect(function () { cursorRef.current = cursor; }, [cursor]);
@@ -108,18 +165,21 @@ export function LearnPage(props) {
     }
 
     const base = rawPool();
+    poolEmptyRef.current = !base.length;
     // 错词本本身就是一个独立集合（按「例句 + 义项」收录），不再被课内 / 课外 / 真题切分，
     // 选中即完整温习全部错题，例句范围筛选只对实词 / 虚词库生效。
     const isWrongLib = wordCategory === '错词';
     let pool = isWrongLib ? base.slice() : filterByScope(base, exampleScope);
     let fellBack = false;
-    if (!pool.length) { pool = base; fellBack = true; }
+    if (!pool.length && base.length) { pool = base; fellBack = true; }
     setScopeFallback(isWrongLib ? false : fellBack);
 
     const candidates = app.settings.hideMasteredInQueue
       ? pool.filter(function (u) { return !app.mastered[u.senseId]; })
       : pool;
-    const source = candidates.length ? candidates : (pool.length ? pool : idx.allUnits);
+    // 筛选为空就保持空队列，由 LearnPage 展示明确空态与「重置筛选」，
+    // 不再静默回退整库导致「选了不存在的词性却出全库题」。
+    const source = candidates.length ? candidates : pool;
 
     // 错词本里已到期的词先出场：逐词模式让整词先来，随机模式让这几题先来
     const now = Date.now();
@@ -145,7 +205,8 @@ export function LearnPage(props) {
     setQueue(next);
     setCursor(0);
     cursorRef.current = 0;
-    setPhase(next.length ? (app.settings.askComp !== false ? 'Q1' : 'Q2') : 'SUMMARY');
+    setPhase(next.length ? (app.settings.askComp !== false ? 'Q1' : 'Q2')
+      : (poolEmptyRef.current && !app.nav.reviewUnits ? 'EMPTY' : 'SUMMARY'));
     setQ1Pick(-1);
     setQ2Pick(-1);
     setFillText('');
@@ -156,6 +217,48 @@ export function LearnPage(props) {
   // 会触发本 effect 重建队列并把 DONE 解析状态冲回 Q1。错词本的内容刷新由切库 / 换词性 /
   // 「开始新一轮」(roundKey) 重建时通过 rawPool() 读取当前错题即可，无需跟每次答题联动。
   }, [wordCategory, wordPos, difficulty, exampleScope, queueOrder, multiExample, roundKey, app.nav.reviewUnits, app.index, app.settings.srsOn]);
+
+  // 断点续学：仅在首次挂载且筛选条件一致、队列可完整还原时恢复；温习独立界面不参与。
+  const filterSig = [wordCategory, wordPos, exampleScope, difficulty, queueOrder, multiExample].join('|');
+  useEffect(function () {
+    if (restoredRef.current || standalone || app.nav.reviewUnits) return;
+    restoredRef.current = true;
+    try {
+      const saved = JSON.parse(window.localStorage.getItem(LEARN_STATE_KEY) || 'null');
+      if (!saved || saved.sig !== filterSig || !Array.isArray(saved.ids) || !saved.ids.length) return;
+      const cur = Number(saved.cursor || 0);
+      if (!(cur >= 0 && cur < saved.ids.length)) return;
+      const restored = saved.ids.map(function (id) {
+        const u = app.index.unitById[id];
+        return u ? { unit: u, question: buildQuestion(u, app.index, difficulty) } : null;
+      });
+      if (restored.some(function (x) { return !x; })) return;
+      setQueue(restored);
+      queueRef.current = restored;
+      setCursor(cur);
+      cursorRef.current = cur;
+      setPhase(['Q1', 'Q2', 'DONE'].indexOf(saved.phase) >= 0 ? saved.phase : 'Q1');
+    } catch (e) { /* 快照损坏则走正常组题，不阻塞学习 */ }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  useEffect(function () {
+    if (!restoredRef.current || standalone || app.nav.reviewUnits) return;
+    try {
+      // 首帧尚未组题 / 恢复时队列为空，不得删除已保存的断点；仅在明确进入空态或小结时清理。
+      if (phase === 'EMPTY' || phase === 'SUMMARY') {
+        window.localStorage.removeItem(LEARN_STATE_KEY);
+        return;
+      }
+      if (!queue.length) return;
+      window.localStorage.setItem(LEARN_STATE_KEY, JSON.stringify({
+        sig: filterSig,
+        ids: queue.map(function (r) { return r.unit.unitId; }),
+        cursor: cursor,
+        phase: phase
+      }));
+    } catch (e) { /* 存储不可用则退化为仅内存续学 */ }
+  }, [queue, cursor, phase, filterSig, standalone, app.nav.reviewUnits]);
 
   const current = queue[cursor] || null;
   const unit = current ? current.unit : null;
@@ -279,11 +382,14 @@ export function LearnPage(props) {
     } catch (err) { /* 网页版无此桥接，忽略 */ }
   }, [app.settings.volumeKeyControl, active, learnMode]);
 
-  /** S6：收录错词本 / 更新进度 / 升档降档 / 写学习日志（全部按义项维度）。 */
-  function commit(r, u) {
+  /** S6：收录错词本 / 更新进度 / 升档降档 / 写学习日志（全部按义项维度）。
+   *  amend=true 用于「手滑改判」：以首次作答前的快照重算，替换学习日志中的同一条，
+   *  不新增当日题量，也不重复计入错词与掌握统计。 */
+  function commit(r, u, amend) {
     const now = Date.now();
     const senseId = u.senseId;
-    const prev = app.progress[senseId] || { streak: 0, correct: 0, wrong: 0, box: 1, due: now };
+    const prior = amend ? snapshotRef.current : null;
+    const prev = (prior && prior.progress) || app.progress[senseId] || { streak: 0, correct: 0, wrong: 0, box: 1, due: now };
     const next = Object.assign({}, prev);
     if (r.allOk) {
       next.correct = Number(prev.correct || 0) + 1;
@@ -310,22 +416,32 @@ export function LearnPage(props) {
     // srs.last/due 丢失，冷却时间戳随之清空——这里先同步写主 key + 影子备份，
     // 保证「退出软件再进来」仍能按剩余冷却时间继续避免重复出题。
     app.setSrs(function (m) {
-      const next = Object.assign({}, m, { [u.unitId]: srsUpdate(m[u.unitId], r.allOk, now) });
-      saveJSON(KEYS.srs, next);
-      return next;
+      const base = prior ? (prior.srs ? Object.assign({}, m, { [u.unitId]: prior.srs }) : (function () {
+        const copy = Object.assign({}, m); delete copy[u.unitId]; return copy;
+      })()) : m;
+      const nextMap = Object.assign({}, base, { [u.unitId]: srsUpdate(base[u.unitId], r.allOk, now) });
+      saveJSON(KEYS.srs, nextMap);
+      return nextMap;
     });
 
     const senseAll = senseUnitsOf(senseId, app.index);
     const doneEx = senseAll.filter(function (x) { return !!okExamples[x.exampleId]; }).length;
-    if (app.settings.autoMaster && senseAll.length > 0 && doneEx >= senseAll.length && !app.mastered[senseId]) {
+    if (app.settings.autoMaster && senseAll.length > 0 && doneEx >= senseAll.length
+      && !(prior ? prior.mastered : app.mastered[senseId])) {
       app.setMastered(function (m) { return Object.assign({}, m, { [senseId]: true }); });
-      appTip('这个义项的 ' + senseAll.length + ' 条例句已全部答对，自动标记已掌握', '掌握提示', 2000);
+      if (!amend) appTip('这个义项的 ' + senseAll.length + ' 条例句已全部答对，自动标记已掌握', '掌握提示', 2000);
+    } else if (prior && !prior.mastered && app.mastered[senseId]) {
+      // 改判为错时撤销此前自动掌握的标记（手动标记的保留）
+      app.setMastered(function (m) {
+        const copy = Object.assign({}, m); delete copy[senseId]; return copy;
+      });
     }
 
-    if (!r.allOk) {
-      const wrongStep = !r.q1Ok ? 'Q1' : 'Q2';
-      app.setWrongItems(function (list) {
-        const old = (Array.isArray(list) ? list : []).find(function (it) { return it.key === u.unitId; });
+    app.setWrongItems(function (list) {
+      const base = prior && Array.isArray(prior.wrongItems) ? prior.wrongItems : (Array.isArray(list) ? list : []);
+      if (!r.allOk) {
+        const wrongStep = !r.q1Ok ? 'Q1' : 'Q2';
+        const old = base.find(function (it) { return it.key === u.unitId; });
         const item = {
           key: u.unitId,
           wordId: u.wordId,
@@ -339,18 +455,15 @@ export function LearnPage(props) {
           due: now,
           wrongCount: Number(old && old.wrongCount ? old.wrongCount : 0) + 1
         };
-        return [item].concat(list.filter(function (it) { return it.key !== u.unitId; })).slice(0, 500);
-      });
-    } else {
+        return [item].concat(base.filter(function (it) { return it.key !== u.unitId; })).slice(0, 500);
+      }
       // 全对：若该例句曾在错词本里，升一档（Leitner 1/2/5 天）
-      app.setWrongItems(function (list) {
-        return (Array.isArray(list) ? list : []).map(function (it) {
-          if (it.key !== u.unitId) return it;
-          const box = Math.min(3, Number(it.box || 1) + 1);
-          return Object.assign({}, it, { box: box, due: nextDue(box, now) });
-        });
+      return base.map(function (it) {
+        if (it.key !== u.unitId) return it;
+        const box = Math.min(3, Number(it.box || 1) + 1);
+        return Object.assign({}, it, { box: box, due: nextDue(box, now) });
       });
-    }
+    });
 
     const entry = {
       ts: now,
@@ -364,9 +477,32 @@ export function LearnPage(props) {
       q2Ok: r.q2Ok,
       score: r.score
     };
+    if (amend) {
+      app.setStudyLog(function (log) {
+        const arr = Array.isArray(log) ? log.slice() : [];
+        for (let i = arr.length - 1; i >= 0; i -= 1) {
+          if (arr[i] && arr[i].unitId === u.unitId) {
+            arr[i] = Object.assign({}, arr[i], { q1Ok: r.q1Ok, q2Ok: r.q2Ok, score: r.score });
+            return arr;
+          }
+        }
+        return arr;
+      });
+      app.setStudyWordsLog(function (log) {
+        const arr = Array.isArray(log) ? log.slice() : [];
+        for (let i = arr.length - 1; i >= 0; i -= 1) {
+          if (arr[i] && arr[i].unitId === u.unitId) {
+            arr[i] = Object.assign({}, arr[i], { ok: r.allOk });
+            return arr;
+          }
+        }
+        return arr;
+      });
+      return;
+    }
     app.setStudyLog(function (log) { return log.concat(entry).slice(-1000); });
     app.setStudyWordsLog(function (log) {
-      return log.concat({ ts: now, wordId: u.wordId, senseId: senseId, exampleId: u.exampleId, ok: r.allOk }).slice(-1000);
+      return log.concat({ ts: now, unitId: u.unitId, wordId: u.wordId, senseId: senseId, exampleId: u.exampleId, ok: r.allOk }).slice(-1000);
     });
   }
 
@@ -380,18 +516,29 @@ export function LearnPage(props) {
   }
 
   /** S4/S5/S6：Q2 判定 -> 解析区顶替选项位置 -> 收录/进度/日志。 */
-  function finish(q2Ok) {
+  function finish(q2Ok, approximate) {
     if (!current || phase !== 'Q2') return;
     const askCompOn = app.settings.askComp !== false;
     // 「考句中成分」关闭、或虽开启但本题 Q1 确实没作答过（q1Pick<0，例如中途才打开开关）
     // 时，Q1 不参与判分，直接以 Q2 作答结果定对错，避免把未作答误当答错。
     const q1Ok = (askCompOn && q1Pick >= 0) ? (q1Pick === question.q1.answerIndex) : true;
     const r = { q1Ok: q1Ok, q2Ok: !!q2Ok, score: (q1Ok ? 1 : 0) + (q2Ok ? 1 : 0), allOk: q1Ok && !!q2Ok };
+    // 保存首次作答前的快照，供「手滑改判」确定性回滚再判（不增加当日题量）。
+    snapshotRef.current = {
+      progress: app.progress[unit.senseId],
+      srs: app.srs[unit.unitId],
+      wrongItems: app.wrongItems,
+      mastered: app.mastered[unit.senseId]
+    };
+    setRejudged(false);
+    setFuzzyHint(approximate
+      ? '已按常见同义表述判对；标准义译为「' + unit.sense.modern + '」'
+      : '');
     // Q2 同样即时反馈；掌握判定仍按两问全对（r.allOk）执行，不受音效影响。
     playAnswerSound(!!q2Ok, app.settings);
     setResult(r);
     setPhase('DONE');
-    commit(r, unit);
+    commit(r, unit, false);
     setStats(function (prev) {
       const bySense = Object.assign({}, prev.bySense);
       const s = bySense[unit.senseId] || { total: 0, full: 0 };
@@ -418,8 +565,52 @@ export function LearnPage(props) {
       appTip('请先填写这个义项的现代义译', '尚未作答');
       return;
     }
-    finish(isModernAnswerEquivalent(text, unit.sense.modern));
+    const match = fuzzyModernEquivalent(text, unit.sense.modern);
+    finish(match.ok, match.approximate);
   }
+
+  /** 手滑改判：按首次作答前快照重算进度 / SRS / 错词，并原地修正学习日志，当日题量不变。 */
+  function rejudge() {
+    if (phase !== 'DONE' || !unit || !result || rejudged || !snapshotRef.current) return;
+    const targetOk = !result.allOk;
+    const r2 = targetOk
+      ? { q1Ok: true, q2Ok: true, score: 2, allOk: true }
+      : { q1Ok: false, q2Ok: false, score: 0, allOk: false };
+    commit(r2, unit, true);
+    setResult(r2);
+    setRejudged(true);
+    setFuzzyHint('已手滑改判，未新增当日题量');
+    const delta = targetOk ? 1 : -1;
+    setStats(function (prev) {
+      const bySense = Object.assign({}, prev.bySense);
+      const s = bySense[unit.senseId] || { total: 0, full: 0 };
+      bySense[unit.senseId] = { total: s.total, full: Math.max(0, s.full + delta) };
+      return {
+        total: prev.total,
+        full: Math.max(0, prev.full + delta),
+        wrongAdded: Math.max(0, prev.wrongAdded - delta),
+        bySense: bySense
+      };
+    });
+    appTip(targetOk ? '已改判为答对，本题不计入新增题量' : '已改判为答错，已收进错词本', '手滑改判', 1800);
+  }
+
+  /** 长按词条 → 标记已掌握并跳过当前循环（触摸与鼠标均支持，桌面另有等价按钮）。 */
+  function startLongPress() {
+    clearTimeout(longPressRef.current);
+    longPressRef.current = setTimeout(function () {
+      longPressRef.current = null;
+      if (!unit || !active) return;
+      app.setMastered(function (m) { return Object.assign({}, m, { [unit.senseId]: true }); });
+      appTip('已标记该义项为掌握，并跳过当前循环', '长按标记', 1600);
+      goNext();
+    }, 650);
+  }
+  function cancelLongPress() {
+    clearTimeout(longPressRef.current);
+    longPressRef.current = null;
+  }
+  useEffect(function () { return cancelLongPress; }, []);
 
   /**
    * 自动下一题与间隔秒数：滚轮可选「立即 / 0.5s / 1s / … / 10s」。
@@ -454,6 +645,17 @@ export function LearnPage(props) {
     setWordPos('all');                 // 换库时词性回落到「全部」，避免出现空池
     app.setSettings({ wordCategory: v, wordPos: 'all' });
   }
+
+  /** 空队列空态的一键重置：回到默认词库 / 词性 / 例句范围并重开一轮。 */
+  function resetFilters() {
+    setWordCategory('实词');
+    setWordPos('all');
+    setExampleScope('all');
+    setRoundKey(0);
+    app.setSettings({ wordCategory: '实词', wordPos: 'all', exampleScope: 'all' });
+  }
+
+  const emptyQueueView = <EmptyState kind="learn" onAction={resetFilters} />;
 
   // 从错词本 / 词库错词本板块「去背诵页成套温习错题」跳来时，切换本页词库到错词本。
   // LearnPage 常驻挂载（切 Tab 不卸载），本地 wordCategory 不会随 nav 自动更新，故显式同步。
@@ -607,6 +809,10 @@ export function LearnPage(props) {
               value={fillText}
               onChange={function (e) { setFillText(e.target.value); }}
               onKeyDown={function (e) { if (e.key === 'Enter') handleFillSubmit(); }}
+              onFocus={function (e) {
+                // 手机软键盘弹出时把输入框滚到视口中央，避免被键盘遮挡
+                try { e.target.scrollIntoView({ block: 'center', behavior: 'smooth' }); } catch (err) { /* 忽略 */ }
+              }}
               placeholder="输入该义项的现代义译"
             />
             <button className="primary fillSubmit" onClick={handleFillSubmit}>提交</button>
@@ -639,6 +845,11 @@ export function LearnPage(props) {
   function renderAnswer() {
     const isMastered = !!app.mastered[unit.senseId];
     const mastery = senseMastery(unit.senseId, app.progress, app.mastered, app.index);
+    const fb = rejudged ? 'rejudged' : (fuzzyHint ? 'approx'
+      : (result && result.allOk ? 'correct' : 'wrong'));
+    const moreExamples = senseUnitsOf(unit.senseId, app.index).filter(function (u) {
+      return u.unitId !== unit.unitId && u.example && u.example.text && u.example.text !== unit.example.text;
+    }).slice(0, 2);
     return (
       <React.Fragment>
         <AnswerBox
@@ -646,16 +857,25 @@ export function LearnPage(props) {
           sense={unit.sense}
           comp={unit.comp}
           pos={unit.sense.pos}
+          example={unit}
+          moreExamples={moreExamples}
+          feedback={fb}
+          feedbackText={fb === 'approx' ? fuzzyHint : ''}
+          nextReview={nextReviewLabel(app.srs[unit.unitId], Date.now())}
           patternIds={unit.word.relatedPatterns}
           degraded={question.degraded}
           onOpenWord={openRelated}
+          onOpenSource={function (title) { app.openSource(title); }}
+          onRejudge={rejudge}
+          rejudgeLabel={rejudged ? '已改判' : '手滑改判'}
+          microQuiz={<MicroQuiz unit={unit} index={app.index} />}
           actions={
             <React.Fragment>
-              <button className="primary nextBtn" onClick={goNext}>{countdown > 0 ? '下一题（' + countdown + 's）' : '下一题'}</button>
-              <button className={'smallBtn' + (isMastered ? ' on' : '')} onClick={toggleMastered}>
+              <button className="primary nextBtn byy-tap" onClick={goNext}>{countdown > 0 ? '下一题（' + countdown + 's）' : '下一题'}</button>
+              <button className={'smallBtn byy-tap' + (isMastered ? ' on' : '')} onClick={toggleMastered}>
                 <Icon name="check" size={13} /> {isMastered ? '已掌握（点击取消）' : '标记已掌握'}
               </button>
-              <button className="smallBtn" onClick={toggleCollect}>{isCollected ? '移出错词本' : '加入错词本'}</button>
+              <button className="smallBtn byy-tap" onClick={toggleCollect}>{isCollected ? '移出错词本' : '加入错词本'}</button>
             </React.Fragment>
           }
         />
@@ -738,7 +958,7 @@ export function LearnPage(props) {
 
   return (
     <section className={'learnPage' + (standalone ? ' learnPageReview' : '')}>
-      {standalone ? renderReviewHeader() : null}
+      {standalone ? renderReviewHeader() : <PageTip id="learn" autoCloseMs={3000} />}
       {/* 非独立的背诵页才显示这条温习横幅；独立界面有自己的顶栏，不再需要。
           （保留给未来可能的「就地温习」入口使用，当前独立界面下不会触发。） */}
       {!standalone && app.nav.reviewUnits && app.nav.reviewUnits.length ? (
@@ -909,7 +1129,7 @@ export function LearnPage(props) {
             />
           </div>
           {isFlash ? (
-            <p className="listenTip">
+            <p className="hintTip">
               闪卡是自查模式，没有出题顺序、难度、作答形式这些语境判义的设置；只按上面的例句范围取例句。
             </p>
           ) : (
@@ -941,10 +1161,14 @@ export function LearnPage(props) {
               </div>
               {srsOn ? (
                 <p className="srsHint">
-                  按间隔重复排期：答对一次间隔拉长（12 小时 → 1 → 2 → 4 → 7 → 15 天），答错 10 分钟后再来；
-                  队列只抽到期与新题，当前「{wordCategory}」下有 <b>{dueCount}</b> 句到期。
+                  按简化 SM-2 间隔重复排期：答对一次间隔拉长（12 小时 → 1 → 2 → 4 → 7 → 15 → 30 天），答错 10 分钟后再来；
+                  每条「例句 + 义项」独立记录掌握度，当前「{wordCategory}」下有 <b>{dueCount}</b> 句到期。
                 </p>
               ) : null}
+              <p className="gapWheelHint">
+                「跳过已掌握词」= 上方「隐藏已掌握义项」开关：开启后本轮不再抽已掌握义项；
+                长按词条（或点「标记掌握并跳过」）可当场标记掌握并跳过当前循环，断点自动续学。
+              </p>
               <div className="wheelRow gapWheelRow">
                 <span className="wheelRowLabel">下一题间隔</span>
                 <WheelPicker
@@ -970,7 +1194,7 @@ export function LearnPage(props) {
               <p className="gapWheelHint">
                 当前「{soundPackLabel(app.settings.soundPack)}」· 答对、答错用不同音效；点「更换」可试听并切换 {SOUND_PACKS.length} 套。
               </p>
-              <p className="listenTip">
+              <p className="hintTip">
                 逐词连考：一个词的全部义译连着出完再换词。随机抽考：全库打散，同一个词的义译会分开出现。
                 「一义一句」每轮每个义译只出一句，优先挑最久没考过的那句；「同义多句」本轮会多带一句，
                 但两条例句之间至少隔 4 道题，不会被排在一起。答过又没掌握的那句，按各自记忆曲线到期间隔冷却、封顶 30 分钟，不会马上重复——答错约 10 分钟、新学 / 刚对最长 30 分钟后再被抽到（艾宾浩斯开启时直接按到期排期）。
@@ -996,19 +1220,38 @@ export function LearnPage(props) {
               </div>
             </div>
           ) : renderMasterProgress()}
-          {phase === 'SUMMARY' ? renderSummary() : (
+          {phase === 'EMPTY' ? emptyQueueView : (phase === 'SUMMARY' ? renderSummary() : (
             current ? (
               <div className="card">
                 <div className="cardMeta">
                   <span className="posTag">{unit.word.category}</span>
                   <span className="scopeTag">{unit.example && unit.example.exam ? '高考真题' : (exampleScope === 'in' ? '课内' : (exampleScope === 'out' ? '课外' : '全部'))}</span>
+                  <button
+                    className="smallBtn longPressAlt"
+                    title="长按词条也可触发"
+                    onClick={function () {
+                      app.setMastered(function (m) { return Object.assign({}, m, { [unit.senseId]: true }); });
+                      appTip('已标记该义项为掌握，并跳过当前循环', '标记跳过', 1600);
+                      goNext();
+                    }}
+                  >标记掌握并跳过</button>
                 </div>
 
-                <ExampleCard
-                  unit={unit}
-                  reveal={false}
-                  onOpenSource={function (title) { app.openSource(title); }}
-                />
+                <div
+                  className="exampleLongPress"
+                  onTouchStart={startLongPress}
+                  onTouchEnd={cancelLongPress}
+                  onTouchMove={cancelLongPress}
+                  onMouseDown={startLongPress}
+                  onMouseUp={cancelLongPress}
+                  onMouseLeave={cancelLongPress}
+                >
+                  <ExampleCard
+                    unit={unit}
+                    reveal={false}
+                    onOpenSource={function (title) { app.openSource(title); }}
+                  />
+                </div>
 
                 {phase === 'DONE' ? renderAnswer() : (
                   <div className="questionAreaWrap">
@@ -1023,8 +1266,8 @@ export function LearnPage(props) {
                   </div>
                 )}
               </div>
-            ) : <div className="empty">当前筛选下没有可练习的例句，请切换词库或词性，或重开本轮。</div>
-          )}
+            ) : emptyQueueView
+          ))}
 
         </React.Fragment>
       )}
@@ -1037,7 +1280,7 @@ export function LearnPage(props) {
               <h3>更换答题音效</h3>
               <button className="navBtn" onClick={function () { setShowSoundPicker(false); }}>关闭</button>
             </div>
-            <p className="listenTip">
+            <p className="hintTip">
               答对、答错各有一条独立音轨；先分别试听，再点「选用」。音效全部在本地合成，断网也能响，不会下载任何音频文件。
             </p>
             <div className="soundPackList">

@@ -1,16 +1,17 @@
 /**
  * 《背文雁》句式页（原扩展） / 我的页（含版本更新卡片）。
  *
- * 已删除听读页：本文件不再依赖 listen.jsx，句式页例句卡只做文本展示。
+ * 句式页例句卡只做文本展示。
  * 句式页承载 syntaxPatterns 8 类特殊句式知识，并与词条 relatedPatterns 双向跳转。
  */
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
-  DEFAULT_SETTINGS, appTip, buildReviewUnits, categoryCount, dailyTasks, masteryStats, polyphoneOf,
-  wordsInCategory, clearAllKeys, computeStreak, dateKey, patternUnit, syntaxPatterns, useApp, words
+  DEFAULT_SETTINGS, appTip, buildReviewUnits, categoryCount, dailyTasks, forgettingRate,
+  masteryStats, polyphoneOf, wordsInCategory, clearAllKeys, computeStreak, dateKey,
+  patternUnit, syntaxPatterns, useApp, weeklyReport, weeklyReportText, words
 } from './core.js';
 import {
-  ChipRow, ExampleCard, Icon, ProgressBar, Segmented, WordCard
+  ChipRow, EmptyState, ExampleCard, Icon, PageTip, ProgressBar, Segmented, SettingsRow, WordCard
 } from './ui.jsx';
 import {
   APP_VERSION, APP_VERSION_CODE, PACKAGE_NAME, PRIVACY_URL,
@@ -182,7 +183,7 @@ export function PatternPage() {
             ) : null}
           </article>
         );
-      }) : <div className="empty">该分类下暂无句式。</div>}
+      }) : <EmptyState kind="pattern" title="该分类下暂无句式" onAction={function () { setCategory('全部'); }} />}
     </section>
   );
 }
@@ -195,6 +196,13 @@ export function MePage() {
   const [backupText, setBackupText] = useState('');
   const [dismissed, setDismissed] = useState(false);
   const [showReleaseNotes, setShowReleaseNotes] = useState(false);
+  const [showWeekly, setShowWeekly] = useState(false);
+  const [weeklyCopied, setWeeklyCopied] = useState(false);
+  const [migratedTip, setMigratedTip] = useState(false);
+
+  useEffect(function () {
+    try { setMigratedTip(window.localStorage.getItem('byy_data_migrated') === '1'); } catch (e) { /* 忽略 */ }
+  }, []);
 
   // 版本更新控制器由 App 根组件提供：check 只查询，applyUpdate 需用户手动点击。
   const update = app.update || {};
@@ -216,6 +224,15 @@ export function MePage() {
   const today = dateKey(Date.now());
   const todayCount = (Array.isArray(app.studyLog) ? app.studyLog : []).filter(function (e) { return e.date === today; }).length;
   const studiedDates = new Set((Array.isArray(app.studyLog) ? app.studyLog : []).map(function (e) { return e.date; }));
+  const fr7 = forgettingRate(app.studyLog, 7, Date.now());
+  const fr30 = forgettingRate(app.studyLog, 30, Date.now());
+  const report = useMemo(function () {
+    return weeklyReport({
+      index: app.index, words: app.words, progress: app.progress,
+      mastered: app.mastered, studyLog: app.studyLog, wrongItems: app.wrongItems
+    }, Date.now());
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [app.index, app.words, app.progress, app.mastered, app.studyLog, app.wrongItems]);
 
   /** 掌握度只按「实词 / 虚词」两大板块统计（词内全部义译掌握才算该词掌握）。 */
   const catStats = useMemo(function () {
@@ -295,6 +312,17 @@ export function MePage() {
 
   return (
     <section className="panel mePage">
+      {migratedTip ? (
+        <div className="pageTip inlineTip" role="status">
+          <Icon name="info" size={16} />
+          <span>检测到旧数据，已兼容迁移；建议导出备份码。</span>
+          <button className="tipLink" onClick={exportBackup}>导出备份</button>
+          <button className="tipClose" aria-label="关闭提示" onClick={function () {
+            setMigratedTip(false);
+            try { window.localStorage.removeItem('byy_data_migrated'); } catch (e) { /* 忽略 */ }
+          }}><Icon name="close" size={14} /></button>
+        </div>
+      ) : null}
       <div className="meHeader">
         <div className="meAvatar">雁</div>
         <div className="meInfo">
@@ -346,9 +374,9 @@ export function MePage() {
                 extra={tasks.dueReview > 0 ? tasks.dueReview + ' 句到期温习' : (tasks.newLearn > 0 ? '推荐学 ' + tasks.newLearn + ' 个新词' : '今日已完成')}
               />
               {tasks.dueReview > 0 ? (
-                <p className="listenTip">艾宾浩斯记忆法已开启：有 {tasks.dueReview} 句到期需要温习，优先温习到期内容。</p>
+                <p className="hintTip">艾宾浩斯记忆法已开启：有 {tasks.dueReview} 句到期需要温习，优先温习到期内容。</p>
               ) : (
-                <p className="listenTip">暂无到期温习内容，可以背新词或温习做过的题。{app.settings.srsOn ? '' : '开启艾宾浩斯记忆法后，每日任务会自动安排温习。'}</p>
+                <p className="hintTip">暂无到期温习内容，可以背新词或温习做过的题。{app.settings.srsOn ? '' : '开启艾宾浩斯记忆法后，每日任务会自动安排温习。'}</p>
               )}
               <div className="dailyTaskActions">
                 <button className="navBtn" onClick={function () {
@@ -364,14 +392,14 @@ export function MePage() {
               </div>
               {recentWords.length ? (
                 <div className="reviewRecentWords">
-                  <p className="listenTip">最近练习词条 · 点开进详情温习（用法选项 / 成分 / 义译 / 掌握程度）：</p>
+                  <p className="hintTip">最近练习词条 · 点开进详情温习（用法选项 / 成分 / 义译 / 掌握程度）：</p>
                   <div className="list">
                     {recentWords.slice(0, 3).map(function (w) {
                       return <WordCard key={w.id} word={w} onClick={function () { app.openDetail(w.id); }} />;
                     })}
                   </div>
                 </div>
-              ) : <p className="listenTip">还没有练习记录，去背几题后，这里会列出最近练过的词条供温习。</p>}
+              ) : <p className="hintTip">还没有练习记录，去背几题后，这里会列出最近练过的词条供温习。</p>}
             </React.Fragment>
           );
         })()}
@@ -384,10 +412,48 @@ export function MePage() {
         <p className="muted">已标注 {words.filter(function (w) { return polyphoneOf(w.char); }).length} 个高考多音字（一音一义）、{words.filter(function (w) { return w.ancientModern && w.ancientModern.has; }).length} 个古今异义字、{words.filter(function (w) { return w.flexUsage && w.flexUsage.has; }).length} 个词类活用字。</p>
         <div className="meStatGrid">
           <div><b>{catStats.实词.done + catStats.虚词.done}</b><span>已掌握词</span></div>
-          <div><b>{catStats.实词.touched + catStats.虚词.touched}</b><span>练过词</span></div>
+          <div><b>{report.masteredSenses}</b><span>已掌握义项</span></div>
           <div><b>{wrongCount}</b><span>错题</span></div>
+          <div><b>{fr7.reviews}</b><span>近 7 天温习</span></div>
+          <div><b>{fr7.rate}%</b><span>近 7 天遗忘率</span></div>
           <div><b>{streak}</b><span>连续天数</span></div>
         </div>
+        <p className="muted">
+          遗忘率口径：近 7 天未按「成分 + 义译」两问全对作答占比（{fr7.forgot}/{fr7.total} 题）；近 30 天为 {fr30.rate}%（{fr30.forgot}/{fr30.total} 题）。
+          高频错误知识类型：{report.topKnowledgeTypes.length ? report.topKnowledgeTypes.join('、') : '暂无'}。
+        </p>
+      </div>
+
+      <div className="settingsGroup weeklyCard">
+        <SettingsRow
+          label="本地学习周报（近 7 天）"
+          desc="掌握词数、义项掌握数、新增错词、温习次数、遗忘率与高频错误知识类型，全部在本机生成。"
+        >
+          <button className="navBtn byy-tap" onClick={function () { setShowWeekly(!showWeekly); }}>
+            {showWeekly ? '收起' : '查看周报'}
+          </button>
+        </SettingsRow>
+        {showWeekly ? (
+          <div className="weeklyBody">
+            <pre className="weeklyText">{weeklyReportText(report)}</pre>
+            <div className="importActions">
+              <button className="navBtn byy-tap" onClick={function () {
+                const text = weeklyReportText(report);
+                if (navigator.clipboard && navigator.clipboard.writeText) {
+                  navigator.clipboard.writeText(text).then(function () {
+                    setWeeklyCopied(true);
+                    appTip('周报已复制到剪贴板，可自行粘贴分享', '周报', 1800);
+                  }).catch(function () { setBackupText(text); });
+                } else {
+                  setBackupText(text);
+                  appTip('已生成周报文本，可在下方备份框中复制', '周报', 1800);
+                }
+              }}>复制周报文本</button>
+              <button className="navBtn byy-tap" onClick={function () { setShowWeekly(false); setWeeklyCopied(false); }}>收起</button>
+            </div>
+            {weeklyCopied ? <p className="hintTip">已复制，纯本地操作，不上传任何数据。</p> : null}
+          </div>
+        ) : null}
       </div>
 
       <div className="calendarSection">
@@ -400,11 +466,11 @@ export function MePage() {
       </div>
 
       <h3 className="sectionTitle">设置</h3>
-      <p className="listenTip">
+      <p className="hintTip">
         常用开关（自动下一题、自动标记掌握、隐藏已掌握、难度、作答方式、音量键翻题）做成两列彩色磁贴排在「背诵」页上，带图标和当前状态、点整块就切换，开与关用颜色区分，题目和选项打开就能看到；例句范围、出题顺序、记忆法、间隔滚轮、答题音效，以及「答后展开词条全文」等低频项收在背诵页的「更多设置」里。这里不再重复一份，只留全 App 通用的显示设置。
       </p>
       <div className="settingsGroup">
-        <label>主题配色
+        <SettingsRow label="主题配色" desc="深色 / 护眼由全局 --byy-* 变量覆盖，护眼用豆沙绿底 + 墨绿主色。">
           <Segmented
             options={[
               { value: 'light', label: '浅色' },
@@ -414,12 +480,43 @@ export function MePage() {
             value={app.settings.theme === 'eye' ? 'eye' : (app.settings.theme === 'dark' ? 'dark' : 'light')}
             onChange={function (v) { app.setSettings({ theme: v }); }}
           />
-        </label>
-        <p className="listenTip">护眼模式用豆沙绿底 + 墨绿主色，降低白底刺眼和蓝光刺激，夜间长时间背诵也不发白。</p>
-        <div className="settingsSwitchRow">
-          <span>打开软件时提示新版本</span>
-          <button className={'quickToggleBtn' + (app.settings.splashUpdate !== false ? ' active' : '')} onClick={function () { app.setSettings({ splashUpdate: app.settings.splashUpdate === false }); }}>{app.settings.splashUpdate !== false ? '开' : '关'}</button>
+        </SettingsRow>
+        <SettingsRow label="字号大小" desc={'当前 ' + Math.round(Number(app.settings.fontScale || 1) * 100) + '%（小 90% / 中 100% / 大 115%）'}>
+          <input
+            className="fontSlider"
+            type="range"
+            min="0.9"
+            max="1.15"
+            step="0.05"
+            value={Number(app.settings.fontScale || 1)}
+            aria-label="字号大小"
+            onChange={function (e) {
+              const v = Number(e.target.value);
+              app.setSettings({ fontScale: v });
+              document.documentElement.style.setProperty('--byy-font-scale', String(v));
+              try { window.localStorage.setItem('byy_font_scale', String(v)); } catch (err) { /* 忽略 */ }
+            }}
+          />
+        </SettingsRow>
+        <div className="fontScalePresets">
+          {[{ v: 0.9, l: '小' }, { v: 1, l: '中' }, { v: 1.15, l: '大' }].map(function (o) {
+            return (
+              <button key={o.v} className={'smallBtn byy-tap' + (Math.abs(Number(app.settings.fontScale || 1) - o.v) < 0.02 ? ' on' : '')}
+                onClick={function () {
+                  app.setSettings({ fontScale: o.v });
+                  document.documentElement.style.setProperty('--byy-font-scale', String(o.v));
+                  try { window.localStorage.setItem('byy_font_scale', String(o.v)); } catch (err) { /* 忽略 */ }
+                }}>{o.l}</button>
+            );
+          })}
         </div>
+        <SettingsRow label="打开软件时提示新版本" desc="关闭后静默检查仍进行，仅不弹出开屏提示。">
+          <button className={'quickToggleBtn byy-tap' + (app.settings.splashUpdate !== false ? ' active' : '')}
+            aria-pressed={app.settings.splashUpdate !== false}
+            onClick={function () { app.setSettings({ splashUpdate: app.settings.splashUpdate === false }); }}>
+            {app.settings.splashUpdate !== false ? '开' : '关'}
+          </button>
+        </SettingsRow>
         {Number(app.settings.skipUpdateCode) > 0 ? (
           <div className="settingsSwitchRow">
             <span>已跳过版本 {app.settings.skipUpdateCode}</span>
@@ -430,7 +527,7 @@ export function MePage() {
 
       <div className="settingsGroup">
         <h3>数据备份 / 恢复（纯文本 JSON，本地操作）</h3>
-        <p className="listenTip">进度、错词本、设置与学习记录会自动双份保存，并生成全量快照：软件版另存到 App 私有文件，网页版另存到浏览器本地库。升级或清理存储后打开会自动恢复，通常不需要手动导出；跨设备迁移时请使用下方文本备份。</p>
+        <p className="hintTip">进度、错词本、设置与学习记录会自动双份保存，并生成全量快照：软件版另存到 App 私有文件，网页版另存到浏览器本地库。升级或清理存储后打开会自动恢复，通常不需要手动导出；跨设备迁移时请使用下方文本备份。</p>
         <div className="importActions">
           <button className="navBtn" onClick={exportBackup}>导出为文本</button>
           <button className="navBtn" onClick={restoreBackup}>从文本恢复</button>
@@ -495,49 +592,62 @@ export function MePage() {
                   })}
               </div>
               <p className="updateMeta">新包约 {apkSizeMb} MB · Android {androidLabel}+</p>
+              {apkInfo.usable === false ? (
+                <p className="hintTip">安装包尚未就绪，请稍后重试或前往官网下载。</p>
+              ) : null}
               <div className="updateBtns">
                 <button
                   className="primary"
-                  disabled={!!update.applying || update.downloadStatus === 'downloading'}
+                  disabled={!!update.applying || update.downloadStatus === 'downloading' || update.downloadStatus === 'verifying'}
                   onClick={function () { if (update.applyUpdate) update.applyUpdate(); }}
                 >
                   {update.downloadStatus === 'downloading'
                     ? '下载中 ' + (update.downloadProgress || 0) + '%'
-                    : (update.inAppSupported ? '下载并更新' : (update.applying ? '更新中…' : '立即更新'))}
+                    : (update.downloadStatus === 'verifying'
+                      ? '正在校验安装包…'
+                      : (update.inAppSupported ? '下载并更新' : (update.applying ? '更新中…' : '立即更新')))}
                 </button>
                 <button className="navBtn" onClick={function () { setDismissed(true); }}>暂不更新</button>
               </div>
-              {update.downloadStatus === 'downloading' ? (
+              {update.downloadStatus === 'downloading' || update.downloadStatus === 'verifying' ? (
                 <div className="apkProgress" role="progressbar" aria-valuenow={update.downloadProgress || 0}>
                   <div className="apkProgressFill" style={{ width: (update.downloadProgress || 0) + '%' }} />
-                  <span className="apkProgressText">{update.downloadProgress || 0}%</span>
+                  <span className="apkProgressText">{update.downloadStatus === 'verifying' ? '校验中' : (update.downloadProgress || 0) + '%'}</span>
                 </div>
               ) : null}
               {update.downloadStatus === 'installing' ? (
-                <p className="listenTip">已下载完成，正在打开安装界面…</p>
+                <p className="hintTip">校验通过，正在打开安装界面…</p>
+              ) : null}
+              {update.downloadStatus === 'verify_failed' ? (
+                <p className="hintTip">
+                  安装包校验失败，已切换备用源重试；仍失败请前往官网下载。
+                  <button className="linkBtn" onClick={function () { if (update.applyUpdate) update.applyUpdate(); }}>重试</button>
+                  <button className="linkBtn" onClick={function () { if (update.goDownload) update.goDownload(); }}>官网</button>
+                </p>
               ) : null}
               {update.downloadStatus === 'error' ? (
-                <p className="listenTip">
-                  软件内下载失败，可<button className="linkBtn" onClick={function () { if (update.goDownload) update.goDownload(); }}>前往下载页</button>手动获取。
+                <p className="hintTip">
+                  软件内下载失败，可<button className="linkBtn" onClick={function () { if (update.applyUpdate) update.applyUpdate(); }}>重试</button>
+                  或<button className="linkBtn" onClick={function () { if (update.goDownload) update.goDownload(); }}>前往下载页</button>手动获取。
                 </p>
               ) : null}
               {update.applyResult === 'download' ? (
-                <p className="listenTip">已打开下载页，请在浏览器里完成下载与安装。</p>
+                <p className="hintTip">已打开下载页，请在浏览器里完成下载与安装。</p>
               ) : null}
-              <p className="listenTip">
+              <p className="hintTip">
                 安卓版点「下载并更新」会在软件内直接下载安装包，下载完自动跳到安装界面，点一次「安装」即可，不用再开浏览器。网页版直接换成新页面。进度、错词本与设置会自动保留。
               </p>
             </div>
           ) : null}
         </div>
-        <p className="listenTip">
+        <p className="hintTip">
           检查与更新都需要联网；失败时不会影响背诵、词库、错词本和学习进度，这些离线照常使用。
         </p>
       </div>
 
       <div className="settingsGroup siteEntryGroup">
         <h3>官网与网页版</h3>
-        <p className="listenTip">官网可查更新日志、下载安装包；网页版无需安装，打开即可背诵。</p>
+        <p className="hintTip">官网可查更新日志、下载安装包；网页版无需安装，打开即可背诵。</p>
         <div className="updateActions siteEntryActions">
           <button className="navBtn" onClick={function () { openExternal(SITE_URL); }}>
             <Icon name="globe" size={15} /> 打开官网
@@ -546,7 +656,7 @@ export function MePage() {
             <Icon name="link" size={15} /> 打开网页版
           </button>
         </div>
-        <p className="listenTip">
+        <p className="hintTip">
           还可查看<button className="linkBtn" onClick={function () { openExternal(PRIVACY_URL); }}>隐私说明</button>；网址固定，不随版本变化。
         </p>
       </div>

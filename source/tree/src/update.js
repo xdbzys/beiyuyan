@@ -19,7 +19,7 @@
  * 解析、失败静默降级；全部网络行为旁路于离线背诵主流程：
  *   - file:// 页面且 window.__UPDATE_BASE__ 为空 → 完全跳过，不联网、不报错；
  *   - 清单不可达 / 超时 / 字段缺失 / 校验失败 → 静默结束，绝不阻塞；
- *   - 任何失败都不清理 localStorage、不打断朗读、不使用 alert。
+ *   - 任何失败都不清理 localStorage、不打断当前作答、不使用 alert。
  *
  * 查询串透传：resolveFrom() 是全模块唯一的 URL 派生工具，使用
  * new URL(rel, baseHref) 解析（中文 APK 文件名自动百分号编码，禁止字符串拼接），
@@ -32,9 +32,9 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { appTip } from './core.js';
 
 /** 本地页面三段版本号，与清单 version / apkVersion / webVersion / versionName 一致。 */
-export const APP_VERSION = '1.18.5';
+export const APP_VERSION = '1.19.0';
 /** 本地版本码，与 APK android:versionCode / versionCode 一致。 */
-export const APP_VERSION_CODE = 134;
+export const APP_VERSION_CODE = 136;
 /** 产品标识，清单双重校验字段之一。 */
 export const PRODUCT = '背语雁';
 /** 安卓包名，清单双重校验字段之一。 */
@@ -55,6 +55,8 @@ const MAX_HTML_SOURCES = 3;
 const IDLE_POLL_MS = 1500;
 const MAX_IDLE_POLL = 40;
 const WEB_READY_KEY = 'wenyan_web_update_ready';
+/** 网页版已实际应用的版本码：独立于 APK 的 APP_VERSION_CODE，避免网页热更新后反复提示。 */
+const WEB_APPLIED_VERSION_CODE = 'wenyan_web_applied_version_code';
 const BOOTSTRAP_KEY = 'wenyan_bootstrap';
 const APK_SHA256_RE = /^[0-9a-f]{64}$/;
 /** 上次运行时的版本号，用来判断「刚更新完，第一次打开」。 */
@@ -68,6 +70,29 @@ const LAST_VERSION_KEY = 'wenyan_last_version';
  * 官网 deploy/changelog.json 由此同源生成，二者内容保持一致。
  */
 export const RELEASE_NOTES = [
+  {
+    version: 'v1.19.0',
+    items: [
+      '内容质量 · 新增作者端词库校验脚本并接入发布门禁，修正 18 条重复补充例句与 1 条缺失出处字段，发布前拦截字段缺失 / 义项重复 / 错配 / 干扰项不足',
+      '知识体系 · 词条与解析区展示考频、知识类型与出处标签，旧字段缺失时显示「待标注」；义项按常考高频稳定排序；判定后新增「同类句判断」微练习',
+      '背诵体验 · Q2 填空支持常见同义表述并明示标准义译；新增「手滑改判」且不增加当日题量；解析区默认只显示义译与核心例句，其余折叠；新增长按标记掌握并跳过与断点续学',
+      '温习调度 · 简化 SM-2 展示「下次温习：X 天后」；新增近 7/30 天遗忘率、高频错误知识类型与纯本地周报',
+      '词库与错词本 · 搜索防抖 200ms、最近查看 chips、知识类型筛选与底部快捷操作栏；错词本支持按知识类型筛选、三种排序与错词重测',
+      '界面与引导 · 新增页内 Tip、统一空态 / 错误态组件、设置页字号滑块与 SettingsRow；触控热区不小于 44px，输入自动滚动避让键盘，全站令牌化无硬编码纯白纯黑'
+    ]
+  },
+  {
+    version: 'v1.18.6',
+    items: [
+      '修复 · 预发布态清单（安装包大小 0 或校验值缺失）不再误走软件内下载，改为打开官网下载页并提示安装包尚未就绪',
+      '修复 · 网页版采用独立已应用版本码判断更新，避免热更新后反复提示；版本比较仍以版本码为准，禁止降级',
+      '修复 · 筛选条件无匹配例句时显示明确空态与「重置筛选」按钮，不再静默改用全库题目',
+      '完善 · 软件内下载安装包增加 SHA-256 与大小校验，校验失败自动切换备用源，通过后才调起安装器',
+      '完善 · 手动检查更新按失败原因区分提示：清单校验失败 / 检查超时 / 网络不可达',
+      '新增 · 首次启动三步引导，可跳过且不再提示；新增全局字号倍率令牌与移动端热区、安全区适配',
+      '删除 · 下线未使用的听读底层桥接与残留样式，学习进度、错词本与设置均原样保留'
+    ]
+  },
   {
     version: 'v1.18.5',
     items: [
@@ -496,45 +521,64 @@ async function readBodyText(response) {
 }
 
 /**
+ * 把单次清单请求异常归类，供手动检查给出可区分的提示。
+ * @param {string} stage 'fetch'|'json'
+ * @param {unknown} error 异常
+ * @returns {string} network / timeout / http_404 / json_invalid
+ */
+function classifyFetchError(stage, error) {
+  const msg = String(error && error.message ? error.message : error);
+  if (stage === 'json') return 'json_invalid';
+  if (msg === '请求超时') return 'timeout';
+  if (/HTTP 404\b/.test(msg)) return 'http_404';
+  return 'network';
+}
+
+/**
  * 多基准拉取清单，返回第一个通过 product / packageName 双重校验的结果。
+ * 全部失败时返回带 failures 原因集合的失败结果，供手动检查区分提示；
+ * 静默检查与离线路径仍表现为「无清单」，绝不阻塞学习。
  * @param {string} fileName 清单文件名
- * @returns {Promise<{data: object, url: string, base: string}|null>}
+ * @returns {Promise<{data: object|null, url: string, base: string, failures: string[]}|null>}
  */
 async function fetchManifest(fileName) {
   const bases = updateBases(fileName);
   if (!bases.length) return null;
+  const failures = [];
   for (let i = 0; i < bases.length; i += 1) {
     const url = manifestUrl(fileName, bases[i]);
     if (!url) continue;
+    let data;
     try {
       const response = await fetchResponse(url, REQUEST_TIMEOUT_MS);
       const text = await readBodyText(response);
-      const data = JSON.parse(text);
-      if (!data || typeof data !== 'object') continue;
-      if (data.product !== PRODUCT || data.packageName !== PACKAGE_NAME) continue;
-      return { data: data, url: url, base: bases[i] };
+      try {
+        data = JSON.parse(text);
+      } catch (jsonError) {
+        if (failures.indexOf('json_invalid') < 0) failures.push('json_invalid');
+        continue;
+      }
     } catch (error) {
-      // 无网 / 404 / 超时 / JSON 损坏 / 串站：静默换下一个基准
+      const reason = classifyFetchError('fetch', error);
+      if (failures.indexOf(reason) < 0) failures.push(reason);
+      continue;
     }
+    if (!data || typeof data !== 'object' || Array.isArray(data)) {
+      if (failures.indexOf('json_invalid') < 0) failures.push('json_invalid');
+      continue;
+    }
+    if (data.product !== PRODUCT || data.packageName !== PACKAGE_NAME) {
+      if (failures.indexOf('product_mismatch') < 0) failures.push('product_mismatch');
+      continue;
+    }
+    return { data: data, url: url, base: bases[i], failures: failures };
   }
-  return null;
+  return { data: null, url: '', base: '', failures: failures };
 }
 
 /* ------------------------------------------------------------------ *
  * 通道 A：网页内容热更新
  * ------------------------------------------------------------------ */
-
-/** @returns {boolean} 听读引擎是否正在播放（由 listen.jsx 注册） */
-function isListenBusy() {
-  try {
-    if (typeof window.__wenyanListenBusy === 'function') {
-      return !!window.__wenyanListenBusy();
-    }
-  } catch (error) {
-    return false;
-  }
-  return false;
-}
 
 /**
  * 版本闸门：响应正文必须含目标 webVersion，防止 CDN 缓存把页面回退到旧版。
@@ -551,17 +595,16 @@ function passesVersionGate(text, want) {
     || text.indexOf(want) >= 0;
 }
 
-/** 空闲后再 reload，播放期间绝不替换 DOM。 */
-function scheduleIdleReload() {
+/** 空闲后再 reload，避免打断当前作答。 */
+function scheduleIdleReload(appliedCode) {
   let attempts = 0;
   const tick = function () {
     attempts += 1;
     if (attempts > MAX_IDLE_POLL) return;
-    if (isListenBusy()) {
-      setTimeout(tick, IDLE_POLL_MS);
-      return;
-    }
-    try { window.localStorage.removeItem(WEB_READY_KEY); } catch (error) { /* 忽略 */ }
+    try {
+      if (appliedCode) window.localStorage.setItem(WEB_APPLIED_VERSION_CODE, String(appliedCode));
+      window.localStorage.removeItem(WEB_READY_KEY);
+    } catch (error) { /* 忽略 */ }
     try { window.location.reload(); } catch (error) { /* 忽略 */ }
   };
   setTimeout(tick, IDLE_POLL_MS);
@@ -610,19 +653,17 @@ function removeLoadingCover() {
  * 应用新 HTML（仅网页版；软件版 file:// 已在 applyUpdate 跳过此路径）：
  * - 替换前盖载入遮罩，document.write 后由新页面 bootSplash 接管；
  * - document.write 替换，不清理任何 localStorage，进度 / 错词本 / 设置原样保留；
- * - 正在听读播放 → 只写「新版本已就绪」标记，空闲后 reload，不打断播放。
+ * - 记录已应用的网页版版本码，避免再次检查时重复提示。
  * @param {string} newHtml 通过版本闸门的新页面
- * @returns {Promise<boolean>} true=已替换；false=已挂起等待空闲
+ * @returns {Promise<boolean>} true=已替换；false=替换异常
  */
-async function applyWebHtml(newHtml) {
-  if (isListenBusy()) {
-    try { window.localStorage.setItem(WEB_READY_KEY, String(Date.now())); } catch (error) { /* 忽略 */ }
-    scheduleIdleReload();
-    return false;
-  }
+async function applyWebHtml(newHtml, appliedCode) {
   coverWithLoading();
   try {
-    try { window.localStorage.removeItem(WEB_READY_KEY); } catch (error) { /* 忽略 */ }
+    try {
+      if (appliedCode) window.localStorage.setItem(WEB_APPLIED_VERSION_CODE, String(appliedCode));
+      window.localStorage.removeItem(WEB_READY_KEY);
+    } catch (error) { /* 忽略 */ }
     document.open();
     document.write(newHtml);
     document.close();
@@ -635,17 +676,19 @@ async function applyWebHtml(newHtml) {
 
 /**
  * 通道 A 状态机：S1 清单 → S2 校验 → S3 版本比对 → S5 多源下载
- * → S7 版本闸门 → S8 播放检测 → 替换 / 挂起。任何失败静默降级。
+ * → S7 版本闸门 → 替换 / 就绪。任何失败静默降级。
  * @param {{data: object, url: string}|null} manifest app-update.json 结果
  * @returns {Promise<string>} 'skip'|'latest'|'applied'|'ready'|'failed'
  */
 async function runWebChannel(manifest) {
-  if (!manifest) return 'skip';
+  if (!manifest || !manifest.data) return 'skip';
   const data = manifest.data;
   const want = String(data.webVersion || '');
   const remoteCode = Number(data.webVersionCode);
   if (!want || !Number.isFinite(remoteCode)) return 'skip';
-  if (!(remoteCode > APP_VERSION_CODE && want !== APP_VERSION)) return 'latest';
+  let appliedWebCode = 0;
+  try { appliedWebCode = Number(window.localStorage.getItem(WEB_APPLIED_VERSION_CODE) || 0); } catch (error) { /* 忽略 */ }
+  if (!(remoteCode > appliedWebCode && want !== APP_VERSION)) return 'latest';
 
   const sources = [data.webHtmlUrl, data.webUrl, data.webGzUrl]
     .filter(function (item) { return typeof item === 'string' && item.length > 0; })
@@ -660,7 +703,7 @@ async function runWebChannel(manifest) {
       const text = await readBodyText(response);
       if (!text || !(text.indexOf('<!doctype') >= 0 || text.indexOf('<html') >= 0)) continue;
       if (!passesVersionGate(text, want)) continue;
-      const applied = await applyWebHtml(text);
+      const applied = await applyWebHtml(text, remoteCode);
       return applied ? 'applied' : 'ready';
     } catch (error) {
       // 该源失败（下载失败 / gzip 不支持 / 版本闸门不通过）：换下一个源
@@ -681,7 +724,7 @@ async function runWebChannel(manifest) {
  * @returns {object|null} 更新信息；清单不可达时 null
  */
 function evaluateApk(manifest) {
-  if (!manifest) return null;
+  if (!manifest || !manifest.data) return null;
   const data = manifest.data;
   const size = Number(data.apkSize);
   const sha = typeof data.apkSha256 === 'string' ? data.apkSha256 : '';
@@ -706,9 +749,36 @@ function evaluateApk(manifest) {
     // 两者都相对清单 URL 解析成绝对地址，交给原生 HttpURLConnection 下载。
     apkDirectUrl: (typeof data.apkUrl === 'string' && data.apkUrl)
       ? resolveFrom(data.apkUrl, manifest.url) : '',
-    apkCdnUrl: (typeof data.apkUrlCdn === 'string' && data.apkUrlCdn
-      && data.apkUrlCdn.indexOf('://') >= 0) ? data.apkUrlCdn : ''
+    // 只允许 http/https 绝对地址：拦截 javascript:/file:/data: 等伪协议。
+    apkCdnUrl: (function () {
+      const raw = typeof data.apkUrlCdn === 'string' ? data.apkUrlCdn.trim() : '';
+      if (!raw) return '';
+      try {
+        const u = new URL(raw);
+        return (u.protocol === 'http:' || u.protocol === 'https:') ? u.href : '';
+      } catch (error) {
+        return '';
+      }
+    })()
   };
+}
+
+/**
+ * 依据清单失败原因给出可区分的手动检查提示。
+ * @param {Array<{failures: string[]}>} manifests 两个通道的清单结果
+ * @returns {string}
+ */
+function failureMessage(manifests) {
+  const reasons = [];
+  manifests.forEach(function (m) {
+    if (m && Array.isArray(m.failures)) reasons.push.apply(reasons, m.failures);
+  });
+  const set = new Set(reasons);
+  if (set.has('http_404') || set.has('product_mismatch') || set.has('json_invalid')) {
+    return '清单校验失败，请稍后重试';
+  }
+  if (set.has('timeout')) return '检查超时，请检查网络';
+  return '网络不可达，请检查网络';
 }
 
 /**
@@ -739,7 +809,8 @@ export function openExternal(url) {
  */
 export function inAppSupported() {
   try {
-    return !!(window.WenyanUpdate && typeof window.WenyanUpdate.download === 'function');
+    const bridge = window.WenyanUpdate;
+    return !!(bridge && typeof (bridge.downloadVerified || bridge.download) === 'function');
   } catch (error) {
     return false;
   }
@@ -821,16 +892,22 @@ export function useUpdateCheck() {
       if (webManifest && webManifest.data) {
         const webCode = Number(webManifest.data.webVersionCode);
         const webVer = String(webManifest.data.webVersion || '');
-        if (Number.isFinite(webCode) && webCode > APP_VERSION_CODE && webVer !== APP_VERSION) {
+        let appliedWebCode = 0;
+        try { appliedWebCode = Number(window.localStorage.getItem(WEB_APPLIED_VERSION_CODE) || 0); } catch (error) { /* 忽略 */ }
+        if (Number.isFinite(webCode) && webCode > appliedWebCode && webVer !== APP_VERSION) {
           webNewer = true;
         }
       }
       const hasUpdate = (apk && apk.hasUpdate) || webNewer;
-      const status = hasUpdate ? 'available'
-        : ((apk || webManifest) ? 'latest' : 'failed');
+      const hasManifest = !!(apk || (webManifest && webManifest.data));
+      const failMsg = failureMessage([apkManifest, webManifest]);
+      const anyFailure = [apkManifest, webManifest].some(function (m) {
+        return m && Array.isArray(m.failures) && m.failures.length > 0;
+      });
+      const status = hasUpdate ? 'available' : (hasManifest ? 'latest' : 'failed');
       const message = hasUpdate
         ? '发现新版本 v' + (apk ? apk.version : (webManifest ? webManifest.data.webVersion : ''))
-        : ((apk || webManifest) ? '已是最新版本' : '检查更新失败，请检查网络');
+        : (hasManifest ? '已是最新版本' : failMsg);
 
       // 自动静默检查失败：完全不动 UI，离线主流程无感。
       if (isSilent && status === 'failed') return;
@@ -848,22 +925,23 @@ export function useUpdateCheck() {
         });
       });
 
-      if (!isSilent && status === 'failed') {
-        appTip('检查更新失败，请检查网络', '版本更新');
+      if (!isSilent && status !== 'available' && (status === 'failed' || anyFailure)) {
+        appTip(failMsg, '版本更新');
       }
 
       // v1.10：这里曾经直接跑 runWebChannel 自动替换整页，已移除。
       // 检查就是检查，不产生任何下载、替换或跳转。
     } catch (error) {
       if (!isSilent) {
+        const errMsg = '网络不可达，请检查网络';
         setState(function (prev) {
           return Object.assign({}, prev, {
             status: 'failed',
-            message: '检查更新失败，请检查网络',
+            message: errMsg,
             checking: false
           });
         });
-        appTip('检查更新失败，请检查网络', '版本更新');
+        appTip(errMsg, '版本更新');
       }
     } finally {
       runningRef.current = false;
@@ -892,29 +970,56 @@ export function useUpdateCheck() {
     });
     let result = 'none';
     try {
-      // 软件版且支持应用内安装 → 软件内直接下载并调起安装（最快路径）。
-      if (isFileProtocol() && state.apk && state.apk.hasUpdate && inAppSupported()) {
+      // 软件版且清单 APK 已就绪（usable）→ 软件内直接下载、校验并调起安装。
+      // 预发布态 apkSize=0 / sha256 为空时禁止走应用内下载，降级到官网下载页。
+      if (isFileProtocol() && state.apk && state.apk.hasUpdate) {
         const info = state.apk;
-        const url = info.apkCdnUrl || info.apkDirectUrl;
-        if (url) {
+        if (!info.usable) {
+          appTip('安装包尚未就绪，请稍后重试或前往官网下载', '版本更新');
+          if (info.downloadUrl) openExternal(info.downloadUrl);
           setState(function (prev) {
             return Object.assign({}, prev, {
-              applying: false, applyResult: 'downloading',
-              downloadStatus: 'downloading', downloadProgress: 0
+              applying: false, applyResult: 'download', downloadStatus: '', downloadProgress: 0
             });
           });
-          try {
-            window.WenyanUpdate.download(url);
-            return 'downloading';
-          } catch (err) {
-            // 接口异常：落到下面的降级路径。
+          return 'download';
+        }
+        if (inAppSupported()) {
+          const primary = info.apkCdnUrl || info.apkDirectUrl;
+          const fallback = info.apkCdnUrl ? info.apkDirectUrl : '';
+          if (primary) {
+            setState(function (prev) {
+              return Object.assign({}, prev, {
+                applying: false, applyResult: 'downloading',
+                downloadStatus: 'downloading', downloadProgress: 0
+              });
+            });
+            try {
+              const bridge = window.WenyanUpdate;
+              if (typeof bridge.downloadVerified === 'function') {
+                bridge.downloadVerified(primary, fallback, info.apkSha256, info.apkSize);
+              } else {
+                bridge.download(primary);
+              }
+              return 'downloading';
+            } catch (err) {
+              // 接口异常：落到下面的降级路径。
+            }
           }
         }
       }
       // 网页版：网页热更新；没有 web 更新则无动作。
       if (!isFileProtocol() && state.webManifest) {
         const webResult = await runWebChannel(state.webManifest);
-        if (webResult === 'applied' || webResult === 'ready') return webResult;
+        if (webResult === 'ready') {
+          setState(function (prev) {
+            return Object.assign({}, prev, {
+              applying: false, applyResult: 'ready', downloadStatus: 'ready', downloadProgress: 0
+            });
+          });
+          return 'ready';
+        }
+        if (webResult === 'applied') return webResult;
       }
       const info = state.apk;
       if (info && info.hasUpdate && info.downloadUrl) {

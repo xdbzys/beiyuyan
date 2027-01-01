@@ -1,15 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="com.beiyuyan.wenyan"
-    android:versionCode="134"
-    android:versionName="1.18.5">
+    android:versionCode="136"
+    android:versionName="1.19.0">
 
     <uses-sdk
         android:minSdkVersion="21"
         android:targetSdkVersion="34" />
 
     <!-- INTERNET 用于读取本站版本清单、下载网页热更新 HTML、以及应用内下载 APK。
-         核心背诵 / 词库 / 错词本 / 句式 / 出处 / 听读 / 朗读 / 深浅色 /
+         核心背诵 / 词库 / 错词本 / 句式 / 出处 / 深浅色 /
          localStorage 进度完全离线可用；检查更新失败静默跳过、不重试、不弹阻塞。
          REQUEST_INSTALL_PACKAGES 仅用于「应用内下载 APK 后调起系统安装器」，
          非静默安装（用户仍需在系统安装界面点一次「安装」）。不申请任何存储 /

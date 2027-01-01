@@ -1,217 +1,157 @@
 # 背语雁
 
-高中文言文实词虚词**语境背诵**软件。背词逻辑是「在真实文言例句里判断义项 → 说出现代义译」：最小练习单位为 `(wordId, senseId, exampleId)` 三元组，答案唯一绑定「例句 + 义项」，而不是孤立地看字猜义。
+高中文言文实词虚词**语境背诵**软件。最小练习单位为 `(wordId, senseId, exampleId)` 三元组，答案唯一绑定「例句 + 义项」；作答后按简化 SM-2 间隔重复排期，并以本地错词本沉淀薄弱点。
 
-自 v1.0.0 起产品正式定名 **背语雁**（工程目录 `wenyan-recite/` 沿用不改，避免破坏构建脚本与 `UPDATE_BASE` 注入路径）。`docs/PRD.md` 与 `docs/QA报告.md` 是更名前历史归档，保留不改；`tests/` 同为历史测试资产，本轮不改。
+当前版本 **v1.19.0 / versionCode 136**，包名 `com.beiyuyan.wenyan`，签名沿用 `android/beiyuyan.keystore`。
 
-## 交付形态
+## 1. 交付形态与技术栈
 
 | 形态 | 路径 / 入口 | 说明 |
 |---|---|---|
-| 单文件 HTML | `/workspace/背语雁.html` | 全内联，`file://` 双击即开，零外部请求 |
-| 官网 | 站点根 `/` → `deploy/index.html` | 10 栏目 + 独立隐私页，纯静态零外链 |
+| 单文件 HTML | `/workspace/背语雁.html` | React 19 + Vite 6 + `vite-plugin-singlefile` 全内联，`file://` 双击即开，核心功能零外链 |
+| 官网 | 站点根 `/` → `deploy/index.html` | 纯静态 HTML/CSS/JS/SVG，含版本、下载、更新日志、隐私页 |
 | 网页版 PWA | `/app/` → `deploy/app/` | 可安装、SW 离线缓存，业务内容与单文件版一致 |
-| 安卓 APK | `/workspace/背语雁.apk` | 原生 WebView 壳，包名 `com.beiyuyan.wenyan` |
+| 安卓 APK | `/workspace/背语雁.apk` | Java 11 / minSdk 21 / targetSdk 34，单 `MainActivity` + WebView + 自写 `ApkProvider`，零 AndroidX |
 
-技术栈：React 19 + Vite 6 + `vite-plugin-singlefile` + 原生 CSS；安卓壳为 Java 11 / minSdk 21 / targetSdk 34；官网为纯静态 HTML + 内联 CSS/JS/SVG，无框架、无构建、无依赖。
+权限仅 `INTERNET`（读取版本清单、应用内下载 APK）与 `REQUEST_INSTALL_PACKAGES`（用户主动更新后调起系统安装器，非静默安装）。不登录、不埋点、不收集非必要数据、不引入外部 CDN 或第三方统计。
 
-## 命令
+## 2. 项目识别摘要与目录
 
-```bash
-cd /workspace/wenyan-recite
-npm install                       # 安装 React / Vite / vite-plugin-singlefile
-npm run build                     # 产出 dist/index.html、/workspace/背语雁.html、deploy/app/、deploy/背语雁.html
-python3.11 scripts/gen-icons.py   # 重生成「竹简 + 雁」PWA 图标（可选）
-UPDATE_BASE='' bash android/build-apk.sh   # 产出 /workspace/背语雁.apk（更新检查关闭）
-node scripts/gen-manifests.mjs    # 生成三份版本清单 + 复制站内 APK + 生成 gzip 加速源
-npm run dev                       # 本地开发预览
-```
-
-**双击运行**：用浏览器打开 `/workspace/背语雁.html` 即可，无需服务器、无需联网。
-
-## 目录
-
-| 路径 | 说明 |
+| 路径 | 职责 |
 |---|---|
-| `index.html` | 挂载点与标准 meta（含 `app-version` 版本闸门标记） |
-| `vite.config.js` | Vite 6 + React + singlefile + 成品复制插件，`FINAL_HTML` 指向 `/workspace/背语雁.html` |
-| `src/main.jsx` | 入口 + App 全局状态容器、主题、导航、更新控制器挂载 |
-| `src/core.js` | 纯逻辑：数据索引、干扰项生成、Leitner 温习、统计、`appTip` |
-| `src/listen.jsx` | 唯一朗读引擎 `SpeakEngine` + `ListenProvider` + `WheelPicker` |
-| `src/update.js` | **更新协议客户端**：常量、统一 URL 工具、双通道状态机、`useUpdateCheck()` |
-| `src/ui.jsx` | 共享组件：`TABS`/`TabBar`/`TopBar`/`ExampleCard`/`AnswerBox`/`ListenPlayer`/`TipLayer` |
-| `src/pagesLearn.jsx` | 背诵页状态机（S0~S9） |
-| `src/pagesLibrary.jsx` | 词库 / 词条详情 / 错词本 / 出处 |
-| `src/pagesExtra.jsx` | 听读页 / 句式页 / 我的页（含版本更新卡片） |
-| `src/styles.css` | 全量样式（深浅色变量 + 更新卡片） |
-| `src/data/wordBank.js` | 词库语料唯一事实来源，数据体未改动（仅更名 1 行文件头注释） |
-| `scripts/pwa.mjs` | PWA 产物注入（构建不覆盖官网首页与跳转页） |
-| `scripts/gen-icons.py` | 生成竹简 + 「雁」图标（PNG 用系统 CJK 字体，SVG 用系统字体栈） |
-| `scripts/gen-manifests.mjs` | 生成 18 / 20 键清单、校验白名单、复制 APK、输出摘要 |
-| `deploy/` | 静态站点根，整目录上传即可 |
-| `android/` | 安卓壳工程 |
-| `docs/PRD-背语雁.md` | 本轮增量 PRD（更新协议事实来源） |
-| `docs/PRD.md`、`docs/QA报告.md` | 更名前历史归档，保留不改 |
+| `src/core.js` | 纯逻辑：索引（含 `unitById`）、干扰项、冷却与简化 SM-2、派生知识标签/考频、遗忘率与周报、模糊匹配、快照迁移与启动自愈 |
+| `src/main.jsx` | 入口 + App 全局状态容器、主题/字号、导航、返回键层级、更新控制器挂载 |
+| `src/ui.jsx` | 共享组件：`TABS`/`TabBar`/`TopBar`/`ExampleCard`/`AnswerBox`（折叠 + 反馈条）/`Tag`/`KnowledgeTags`/`PageTip`/`EmptyState`/`ErrorState`/`SettingsRow`/`TipLayer`/`ConfirmLayer` |
+| `src/onboarding.jsx` | 首次启动三步引导，`byy_onboarding_v1` |
+| `src/pagesLearn.jsx` | 背诵与温习答题状态机、手滑改判、长按跳过、断点续学、同类句判断微练习 |
+| `src/pagesFlash.jsx` | 闪卡背词（默认只显示例句、逐句查看义译、每次随机重排） |
+| `src/pagesLibrary.jsx` | 词库 / 词条详情 / 错词本 / 课内文言文页 |
+| `src/pagesExtra.jsx` | 句式页 / 我的页（进度、周报、设置、备份恢复、更新卡片） |
+| `src/update.js` | 双通道更新协议客户端与 `useUpdateCheck()` |
+| `src/data/` | 词库唯一事实来源：`wordBank.js`（138 词 / 340 义项 / 9 类句式）、`examplesExtra.js`、`examExamples.js`、`related.js`、`polyphone.js`、`senseMeta.js`、`texts*.js` |
+| `scripts/validate-content.mjs` | 作者端词库内容质量校验（V01~V09），接入发布门禁 |
+| `scripts/release-gate.mjs` | 发布门禁：keystore、五处版本、APK 头/大小/SHA-256、清单字段、内容质量 |
+| `scripts/gen-manifests.mjs` | 生成三份清单、复制 APK、调用发布门禁 |
+| `scripts/sync-site.py` | 同步 `deploy/` 到 GitHub Pages 仓库 |
+| `android/` | 安卓壳工程与 `build-apk.sh`（复用固定 keystore） |
+| `tests/` | 单元、静态与 CDP 浏览器回归测试 |
 
-`src/` 源文件共 10 个（含样式与数据文件），控制在 10 个以内。
+### 7 Tab → 6 Tab 合并评估结论
 
-## 功能要点
+现网底部导航实际为 **6 个 Tab**：背诵 / 词库 / 错词本 / 句式 / 课文 / 我的；「出处」已并入「课文」页（原文 + 逐字标注 + 篇目聚合），「扩展」已更名为「句式」。6 个位置在 360dp 屏宽下每格约 60dp、热区高度 ≥48px，未出现拥挤；因此**不再合并，也不删除任何原路由**（`openSource()` / `openPattern()` 兼容入口保留）。评估依据：`src/ui.jsx` 的 `TABS` 常量与 `tests/p1p2-browser-check.mjs` 实测。
 
-- **7 个底部 Tab（单一 `TABS` 常量）**：背诵 / 听读 / 词库 / 错词本 / 句式 / 出处 / 我的。
-- **听读三处复用同一引擎**：背诵页、听读页播放器、词条详情（句式页 / 错词本 / 出处页同样复用），统一走 `ListenProvider.playUnits()` → `SpeakEngine.playSequence()` → 四段序列「原句 → 语境 → 义项释义 → 现代义译」。
-- **背词逻辑**：Q1 四选一判义项（干扰项经 `glossesTooClose()` 去重，简单 / 困难两档），Q2 答现代义译（4 选 1 或填空，确定性等价判定）；判定后 `AnswerBox` 给出 ≥3 条同义项例句、运用场景、词类活用、古今异义、关联句式。
-- **其余页面**：词库章节 → 词条 → 详情；错词本按义项分组；句式页 8 类知识；出处页 39 条来源；我的页进度、连续天数、日志、设置、备份恢复、版本更新卡片与数据重置。
-- **数据规模**（全部由 `wordBank.js` 动态派生，不硬编码）：16 词 / 40 义项 / 124 条例句 / 39 条来源 / 8 类句式。
-- 提示一律走 `appTip()` 应用内卡片，**禁止 `alert` / `confirm` / 原生 Toast**。
+## 3. 本地持久化与兼容性
 
-## 官网（站点根即官网）
-
-`deploy/` 整体即静态托管根，上传整个目录内容到任意域名 / 任意子路径都无需改配置。所有清单与页面内的路径均为相对路径，用 `new URL()` 解析。
-
-### 栏目（10 个 + 1 个独立页）
-
-| # | 栏目 | 锚点 | 要点 |
-|---|---|---|---|
-| 1 | Hero | `#top` | 定位语 + 双 CTA「在线使用 / 下载 APK」+ 内联 SVG 竹简与「雁」 |
-| 2 | 功能亮点 | `#features` | 离线使用 / 无广告 / 持续更新 / 数据可备份 / 无需注册 |
-| 3 | 背词逻辑三步 | `#method` | 看原句 → 判义项 → 说现代义 |
-| 4 | 例句与出处 | `#examples` | 两张真实例句卡（目标字高亮 + 出处行）+ 数据规模 |
-| 5 | 特殊句式 | `#patterns` | 8 类 chip + 判别规则摘要 |
-| 6 | 在线使用入口 | `#online` | `/app/` 与 `/背语雁.html`，明确 localStorage 不互通 |
-| 7 | 更新日志 | `#changelog` | 动态渲染 `version.json.changelog`，与 App 内同源 |
-| 8 | 常见问题 | `#faq` | 双通道区别、改包名与进度迁移、未知来源、TTS、深浅色 |
-| 9 | 下载 | `#download` | 动态版本行 + SHA-256 + 5 卖点 + 迁移指引 |
-| 10 | 页脚 | `footer` | 「背语雁 © 2026 · 为高考文言备考而作」+ 站内隐私页链接 |
-| — | 隐私说明页 | `/privacy.html` | 独立页，见下文 |
-
-### 站点结构
-
-| 路径 | 说明 |
-|---|---|
-| `/index.html` | 官网首页（站点根直接是官网，不再跳转 App） |
-| `/site/index.html` | `meta refresh` 跳回 `../` 的兼容页，服务原项目书签 |
-| `/privacy.html` | 隐私说明页 |
-| `/app/` | 网页版 App：`index.html`、`manifest.webmanifest`、`sw.js`、三图标 |
-| `/app/app-update.json` | 网页版清单副本，相对路径按 `/app/` 基准重写 |
-| `/app/index.html.gz` | `webGzUrl` 选填 gzip 加速源 |
-| `/背语雁.html` | 站点内单文件版入口 |
-| `/version.json` | 根版本清单（APK 客户端读取） |
-| `/app-update.json` | 根更新清单（网页版读取） |
-| `/背语雁.apk` | 站内 APK，下载按钮目标 |
-
-### 零外链硬约束
-
-系统字体栈 `system-ui, "PingFang SC", "Microsoft YaHei", sans-serif`；图形全部为内联 SVG / CSS 绘图；无 Google Fonts、无 `@font-face` 外链、无 `@import`、无外链图片、无 `example.com` 占位图、无 CDN、无外部站点链接。深浅色用 CSS 变量 + `data-theme`，首次跟随系统偏好，之后记忆在本机 `localStorage`。页面加载完成后只存在同源请求。
-
-下载区与更新日志读同一份 `./version.json?v=<时间戳>`：成功时写入版本、APK 体积（MB）、最低安卓版本、发布日期与 SHA-256，并用 `new URL(apkUrl, 清单URL)` 设置下载按钮；失败 / 字段缺失时降级为静态文案「版本信息暂不可用 · Android 5.0+ · 约 0.2 MB」，按钮仍指向站内 `./背语雁.apk`，不弹错误、不阻塞页面。
-
-## 更新协议
-
-### 清单字段（`scripts/gen-manifests.mjs` 生成，禁止手工维护）
-
-- **`deploy/version.json`：18 键**（16 必填 + 2 选填）：`product`、`packageName`、`version`、`versionCode`、`apkVersion`、`apkVersionCode`、`webVersion`、`webVersionCode`、`minVersionCode`、`releaseDate`、`minSdk`、`webUrl`、`apkUrl`、`apkSize`、`apkSha256`、`changelog`（必填）；`webGzUrl`、`apkUrlCdn`（选填，后者默认空串）。
-- **`deploy/app-update.json`：20 键**（17 必填 + 3 选填）：上表 18 键全字段超集，再加 `webHtmlUrl`（必填）、`devNotes`（选填）；选填共 `webGzUrl`、`apkUrlCdn`、`devNotes`。
-- **`deploy/app/app-update.json`**：同上 20 键等价副本，由脚本自动生成并按 `/app/` 基准重写相对路径（`./app/index.html` → `./index.html`、`./背语雁.apk` → `../背语雁.apk`、`webUrl` → `./`）。
-- `version.json` 与根 `app-update.json` 的 #1–#18 由同一份数据源生成、逐字段相同。
-- 脚本内置两份字段白名单，逐项校验「键集合 + 必填齐全 + 类型正确 + 五处版本号一致 + 相对路径无域名 + 生成后回读一致」，任一不符即构建失败。五处版本号 = `version` / `apkVersion` / `webVersion` / `changelog` 首行 / `AndroidManifest.xml` 的 `versionName`，首发均为 `1.0.0`，`versionCode` 均为 `100`。
-- `apkSize` 由 `stat` 真实计算、`apkSha256` 由 SHA-256 真实计算（64 位小写 hex）；**禁止手写、估算或编造**。未回填 `UPDATE_BASE` 时为**预发布态**：`apkSize=0`、`apkSha256=""`，客户端解释为「暂无可用更新」并静默跳过。
-
-### 版本号规则
-
-`version` / `apkVersion` / `webVersion` 为三段 `MAJOR.MINOR.PATCH`；`versionCode` / `apkVersionCode` / `webVersionCode` 独立单调递增，首发均从 `100` 起。比对方向一律「清单值 > 本地值」才算有更新，天然防回退。仅网页内容热更新时推进 `version` / `versionCode` / `webVersion` / `webVersionCode`，**不动 `apkVersionCode`**；产出新 APK 时两者一起推进。
-
-### 双通道状态机
-
-| 通道 | 对象 | 清单 | 结果 | 是否改变 APK |
-|---|---|---|---|---|
-| **A 网页内容热更新** | `/app/index.html` 与 APK 内 WebView 页面 | `app-update.json` | 静默替换 HTML，保留 `localStorage` | 否 |
-| **B APK 版本更新** | 原生 APK | `version.json` | 展示 changelog 与「前往下载」 | 是 |
-
-- **触发**：启动延迟 2 秒静默检查一次（仅首次，模块级标记），网页版与原生 App 都会检查；「我的 → 版本更新 → 检查更新」可手动触发。两通道并行、互不阻塞。
-- **共用**：`?v=<时间戳>` 防缓存、`product` + `packageName` 双重校验、多源重试（HTML 最多 3 源）、应用内卡片四态文案 `检查中…` / `发现新版本 vX` / `已是最新版本` / `检查更新失败，请检查网络`、失败静默降级。
-- **通道 A**：比对 `webVersionCode > APP_VERSION_CODE` 且 `webVersion !== APP_VERSION` → 按 `webHtmlUrl` → `webUrl` → `webGzUrl` 多源下载（gzip 源在支持 `DecompressionStream` 时解压）；**版本闸门**要求正文含目标版本号，否则丢弃换源，防止更新到旧页；`document.write` 替换或 `location.reload()` 都**不清理 localStorage**；若 `window.__wenyanListenBusy()` 为真（正在听读播放），只写「新版本已就绪」标记，空闲后再 reload，**绝不中途替换 DOM**。APK 内 `file://` 页面替换时会把 `MainActivity` 注入的 TTS 桥接与 `update-config.js` 重新插回 `<head>`。
-- **通道 B**：`apkVersionCode > APP_VERSION_CODE` 或本机低于 `minVersionCode` 判定有更新；预发布态（空哈希 / 体积 0）视为「暂无可用更新」。**P0 不做应用内安装**：不申请 `REQUEST_INSTALL_PACKAGES`，卡片只展示 changelog 与「前往下载」/「暂不更新」，点击后用 `WenyanExternal.open()` 以系统浏览器 Intent 打开官网下载页，由系统安装器完成；官网下载区展示 APK 的 SHA-256 供核对。
-- **UI 挂载点**：「我的」页新增版本信息（`v<version>` / `versionCode` / `packageName` / `releaseDate` / 最低安卓版本）、「检查更新」按钮与应用内更新卡片，沿用 `appTip` / `tipCard` 风格，深浅色均由 CSS 变量驱动。
-
-### 失败降级（任何一行都不得影响离线主流程）
-
-无网络 / 飞行模式、清单不可达 / 404 / 超时（5 秒）、字段缺失或 `product` 不匹配、HTML / APK 下载失败、SHA-256 / 体积 / 版本闸门不通过、`UPDATE_BASE` 为空——一律静默结束：不请求、不重试风暴、不弹阻塞、不写本地状态、不清理进度。背诵、听读、词库、错词本、朗读、深浅色与进度持久化全部照常。清单不可达时单次检查最多一组请求，手动检查时才显示「检查更新失败，请检查网络」。
-
-### 相对路径与查询串透传
-
-- 清单中 `apkUrl` / `webUrl` / `webHtmlUrl` / `webGzUrl` 一律相对路径；**不得硬编码任何域名**（唯一例外 `apkUrlCdn` 默认空串）。中文 APK 文件名由 `new URL()` 自动百分号编码，禁止手写编码串。
-- `src/update.js` 的 `resolveFrom(rel, baseHref)` 是**唯一**的 URL 派生工具：`new URL(rel, baseHref)` 解析，并把当前页 `location.search` 与清单 URL 的 `search` 合并继承到派生 URL。官网内联脚本使用同一套逻辑。这样发布环境的分享链接带 `?sharecode=...` 访问凭据时，清单、HTML、APK 等所有派生 URL 都会携带凭据，静态资源不会被访问控制拦截。
-- 网页版清单基准：优先 `window.__UPDATE_BASE__`，否则尝试当前目录与其上级目录（`/app/` 下会命中 `/app/app-update.json` 等价副本，站点根会命中根清单），取通过双重校验者。
-- APK 内为 `file://` 源：`window.__UPDATE_BASE__` 为空或缺失 → **完全跳过更新检查**（不报错、不联网，等价上一版离线行为）；非空 → 拼接 `version.json` / `app-update.json` 并发起静默检查。
-
-### `UPDATE_BASE` 构建期注入
-
-- `android/build-apk.sh` 从环境变量 `UPDATE_BASE`（未设置时读 `android/update-base.conf`）读值；显式传非空值时回写 conf，显式传空串时清空 conf。
-- 脚本生成 `android/assets/update-config.js`，内容**仅**把常量挂到 `window.__UPDATE_BASE__`（Node `JSON.stringify` 安全转义）。`MainActivity.loadPage()` 在注入 `tts-bridge.js` 之后、**所有内联脚本之前**，用与 TTS 桥接相同的内存注入机制挂载该常量。
-- **绝不改写 `assets/index.html`**：它必须与 `/workspace/背语雁.html` 逐字节一致，构建期 `cmp -s` 校验不得破坏。只允许新增独立 asset 并在运行时内存注入。
-- 更新检查选用 **WebView 内 JS fetch** 而非 `HttpURLConnection`：清单解析、相对路径 `new URL` 解析、查询串透传、版本闸门与双通道状态机全部在 `src/update.js` 里与网页版共用同一套代码，Java 层无需重复实现协议；`file://` 跨域所需的 `setAllowUniversalAccessFromFileURLs(true)` 已开启。
-
-## 发布与回填时序（发布拿到网址后只跑两条命令）
-
-先有网址还是先有 APK 的循环依赖按以下顺序解开：本地先构建一版**更新关闭**的 APK 与预发布态清单 → 上传 `deploy/` 取得固定公网根 URL → 回填并重签名 → 重算清单与最终 APK。
-
-发布拿到公网根 URL 后，执行（**不改任何源码**）：
-
-```bash
-cd /workspace/wenyan-recite
-UPDATE_BASE='<公网根URL>/' bash android/build-apk.sh   # 重新构建并签名最终 APK，注入 UPDATE_BASE
-node scripts/gen-manifests.mjs                          # 重算 apkSize/apkSha256，生成三份清单，复制最终 APK 到 deploy/背语雁.apk
-```
-
-第二条命令会输出核对摘要（APK 字节数、SHA-256、三份清单路径、字段校验结果）。回填后重新上传 `deploy/` 内的清单与最终 APK 即可。`UPDATE_BASE` 可以带 `?sharecode=...`，客户端按上节查询串透传规则处理；常量里不含任何 token / 密钥（口令与凭据不写入仓库）。验证完如需回到关闭状态，执行 `UPDATE_BASE='' bash android/build-apk.sh` 再 `node scripts/gen-manifests.mjs` 即可，脚本幂等可复现。
-
-## 安卓 App（APK）
-
-- **APK 路径**：`/workspace/背语雁.apk`；**包名** `com.beiyuyan.wenyan`；`versionCode=100` / `versionName=1.0.0`；label **背语雁**；minSdk 21（Android 5.0+）/ targetSdk 34。
-- **安装**：把 APK 传到手机后点击安装，系统提示时允许「未知来源 / 安装未知应用」。换包名后**无法覆盖安装旧包**，且 WebView 的 `localStorage` 按应用数据目录隔离，**旧版进度不自动迁移**；可在旧版「我的」导出明文 JSON，装好本包后在同一页导入恢复。两包可并存。
-- **权限（相对上一版「零权限」的唯一放宽）**：清单中**有且仅有 `android.permission.INTERNET`** 一条，用途只限读取本站版本清单、下载网页热更新 HTML 与用户主动前往下载页。原因：`file://` 页面无法用相对路径找到站点清单，需要一个官网绝对地址才能做静默检查。不申请 `REQUEST_INSTALL_PACKAGES`（P0 不做应用内静默安装），不申请存储 / 定位 / 电话 / 相机等任何其它权限，不放行 `usesCleartextTraffic`。
-- **四条保证**：① 核心背诵 / 词库 / 错词本 / 句式 / 出处 / 听读 / 朗读 / 深浅色 / 进度**完全离线可用**；② 检查更新失败自动跳过，不阻塞启动、不重试风暴、不弹错误对话框；③ **不上传任何用户数据**，只向 `UPDATE_BASE` 发起 GET，无 POST / 埋点 / 统计 / 第三方域名；④ 发布站点必须 HTTPS。
-- **原生中文语音合成桥接**：`assets/tts-bridge.js` 在页面所有脚本执行前由 `MainActivity` 内存注入，由原生 `android.speech.tts.TextToSpeech` 提供 `WenyanTTS` 接口与 `window.__wenyanEnd` 回调链；系统 WebView 即便不实现网页 `speechSynthesis`，朗读仍能发声。朗读效果依赖手机已安装的中文 TTS 引擎与语音数据，缺失时静默跳过。
-- **其余保留能力**：10 项 WebSettings、`file://` 下 `localStorage` 内存兜底、返回键 `goBack()`、`onDestroy` 释放 TTS、清单 `configChanges`、系统主题、v1 + v2 自签名。
-
-### 重新构建
-
-```bash
-cd /workspace/wenyan-recite && UPDATE_BASE='' bash android/build-apk.sh
-```
-
-固定顺序：`[0/9]` 校验必需文件（含 `assets/update-config.js`）→ `aapt2 compile` → `aapt2 link`（`-A` 直接打入 assets）→ `javac -source 11 -target 11` → `d8 --min-api 21` → 追加 `classes.dex` → `zipalign -f -p 4` → `apksigner` 开启 v1 + v2。**`zipalign` 严格位于签名之前**，v2 签名后不再改动 APK 任何字节。工具链已预置在环境内，脚本全程不联网、不执行 `npm run build`、不改写成品 HTML / 词库 / 文档。
-
-> **签名一致性（必须遵守）**：`android/beiyuyan.keystore`（alias `beiyuyan`，`CN=背语雁, O=Beiyuyan, C=CN`）是本应用唯一有效的自签名密钥。脚本检测到它已存在时会**复用而不重建**。**后续所有背语雁版本必须复用同一个 keystore**，否则同包名升级会因签名不一致被系统拒绝覆盖安装。keystore 口令只通过构建环境变量注入，**不写入 README、脚本注释或任何文档**；请勿把该密钥用于其它应用。旧包名时代的 keystore 已移出发布目录归档，不再使用。
-
-## 以 App 方式使用（PWA）
-
-`deploy/app/` 自包含 `index.html`、`manifest.webmanifest`、`sw.js`、`icon-192.png`、`icon-512.png`、`icon.svg`，另有一份 `app-update.json` 等价副本。`manifest` 的 `id` / `start_url` / `scope` 均为 `./`，SW 注册 `./sw.js`，名称与简称都是**背语雁**，缓存名前缀 `beiyuyan-pwa-` + 版本号 `1.0.0`（与清单 `version` 同步），`activate` 阶段额外清理更名前 `wenyan-recite-pwa-*` 旧缓存。用浏览器打开 `/app/` 后选择「安装应用 / 添加到主屏幕」即可；断网后由 SW 预缓存继续提供全部 7 个 Tab。
-
-单文件版为保证 `file://` 下零外部请求，把 manifest 与图标内联为 `data:` URI 并跳过 SW 注册，因此不会触发安装流程。
-
-| 对比项 | 双击版 `/workspace/背语雁.html` | 在线 PWA 版 `/app/` |
+| 键 | 内容 | 兼容策略 |
 |---|---|---|
-| 形态 | 单个 HTML，零外部请求 | 静态目录（HTML + manifest + SW + 图标） |
-| 安装到主屏幕 | 不支持 | 支持 |
-| Service Worker | 不注册（条件式跳过） | 注册并预缓存 |
-| 业务功能 | 7 Tab、听读、背词、深浅色、进度全量 | 同左，业务内容逐字节一致 |
-| 进度 | 与网页版、APK 各自独立（localStorage 按来源隔离） | 同左 |
+| `wenyan_progress` / `wenyan_mastered` / `wenyan_srs` / `wenyan_wrong_items` | 义项作答与例句覆盖、手动掌握、按句的记忆曲线、错题 | 主 key + `__bak` 影子双写 + 全量快照 + 私有文件 / IndexedDB 启动自愈 |
+| `wenyan_settings` / `wenyan_practice_mode` / `wenyan_study_log` / `wenyan_study_words_log` | 设置、模式、学习日志 | `loadSettings()` 合并默认值；快照 `migrateSnapshot()` 按 `SNAPSHOT_VERSION` 迁移 |
+| `wenyan_web_applied_version_code` | 网页版已应用版本码，与 APK 版本码解耦 | 防止网页热更后重复提示 |
+| `byy_onboarding_v1` / `byy_tip_*` / `byy_font_scale` / `byy_recent_words` / `byy_wrong_filter` / `byy_learn_state` | 引导、页内 Tip、字号、最近查看、错词筛选、断点续学 | 均可丢失后自动重建，不影响学习数据 |
 
-## 隐私说明（逐条）
+新增知识字段（`word.importance` / `word.sourceTags` / `word.knowledgeType` / `sense.*`）全部**可选、向后兼容**：旧数据无字段时按真实语料派生考频与知识类型，并显示「待标注」占位，绝不阻塞展示。
 
-1. **完全离线运行**：背诵、听读、词库、错词本、句式、出处、深浅色与进度全部在本机完成。
-2. **不收集任何数据**：无账号、无注册、无埋点、无统计 SDK、无上传接口；进度存于本机 `localStorage`，可由用户自行导出备份。
-3. **检查更新仅访问本站版本清单**：只向站点根发起 GET 读取 `version.json` / `app-update.json`，以及用户主动点击更新后下载站内 HTML 或 APK；不访问第三方域名、不携带用户标识。
-4. **权限**：APK 仅声明 `android.permission.INTERNET`，用途只限上述更新检查与下载；核心功能断网完全可用。
-5. **失败自动跳过**：不重试风暴、不弹阻塞、不显示「离线不可用」。
+## 4. 构建与发布命令
 
-完整说明见站内 `/privacy.html`。
+```bash
+cd /workspace/wenyan-recite
+npm install
+npm run build                                        # 产出 /workspace/背语雁.html 与 deploy/
+UPDATE_BASE='https://xdbzys.github.io/beiyuyan/' bash android/build-apk.sh
+node scripts/gen-manifests.mjs                        # 内部自动调用 release-gate.mjs
+python3 scripts/sync-site.py                          # 同步 deploy/ 到 GitHub Pages
+adb install -r /workspace/背语雁.apk                   # 覆盖升级（同签名同包名）
+```
 
-## 已知限制
+固定顺序：`npm run build` → `build-apk.sh` → `gen-manifests.mjs`（含门禁）→ `sync-site.py`。`UPDATE_BASE` 构建期注入 `android/assets/update-config.js`，`MainActivity.loadPage()` 在所有内联脚本前内存注入，**不改写 `assets/index.html`**。
 
-- 中文 TTS 音色取决于本机系统的中文语音引擎；不支持时自动降级为可视文本逐段提示（不报错、不联网）。
-- `sources[].url` 仅作溯源文本展示，在 App 内不渲染为可点击外链，官网也不放外部站点链接。
-- 当前词库为 16 词 / 40 义项样本库，考纲全量补齐留待后续版本；代码不硬编码规模数字。
-- 换包名不迁移旧进度；P0 不做应用内静默安装，APK 更新需用户经系统浏览器与系统安装器完成。
-- 预发布态清单（`apkSize=0` / 空 SHA-256）只用于本地与服务探测，**禁止当作最终交付**；正式交付前必须完成 `UPDATE_BASE` 回填并重跑清单生成。
+**签名一致性**：所有版本必须复用 `android/beiyuyan.keystore`，否则同包名升级会被系统拒绝覆盖安装；口令仅通过构建环境变量注入，不写入仓库与文档。历史归档 `docs/PRD.md`、`docs/QA报告.md` 不参与构建。
+
+## 5. GitHub 更新协议与发布规范
+
+### 5.1 双通道清单
+
+| 清单 | 用途 | 关键字段 |
+|---|---|---|
+| `deploy/version.json` | APK 客户端（通道 B） | `product`、`packageName`、`version`、`versionCode`、`apkVersion`、`apkVersionCode`、`webVersion`、`webVersionCode`、`minVersionCode`、`releaseDate`、`minSdk`、`webUrl`、`apkUrl`、`apkSize`、`apkSha256`、`changelog`、`webGzUrl`、`apkUrlCdn` |
+| `deploy/app-update.json` | 网页版 / 应用内网页热更（通道 A） | 上表全字段超集 + `webHtmlUrl`、`devNotes` |
+| `deploy/app/app-update.json` | `/app/` 同名等价副本 | 相对路径按 `/app/` 基准重写 |
+
+字段由 `scripts/gen-manifests.mjs` 同源生成，禁止手工维护；版本比较以 `versionCode` 优先，禁止降级。可选扩展字段（未来灰度 / 渠道，如 `channel`、`rollout`、`manifestVersion`）必须旧客户端可忽略，不得破坏现有必填项。
+
+### 5.2 原子发布顺序与缓存头建议
+
+1. 构建并本地跑通 `release-gate.mjs` + 回归测试。
+2. **先上传新 APK 与校验文件**（`deploy/背语雁.apk`），确认公网可下载且字节与本地 SHA-256 一致。
+3. **再更新清单**（`version.json`、`app-update.json`、`deploy/app/app-update.json`）与官网首页。
+4. 清单更新失败时保留旧清单 + 新 APK：客户端仍指向旧清单，不会拉取到未声明的新包；重新上传清单即可完成发布或撤回。
+
+GitHub Pages 静态托管建议缓存策略：APK / HTML 不可变发布可带版本查询串；清单 `version.json` / `app-update.json` 使用 `Cache-Control: public, max-age=0, must-revalidate` 与 `ETag`，避免客户端读到过期清单；客户端已统一追加 `?v=<时间戳>` 与 `Cache-Control: no-store` 请求头。
+
+### 5.3 客户端状态机与失败恢复
+
+`idle → checking → available → downloading → verifying → ready → installing → success / failed / cancelled`。
+
+- 启动延迟 2 秒静默检查 + 「我的 → 检查更新」手动检查；失败按原因区分提示（清单校验失败 / 检查超时 / 网络不可达），不重试风暴、不阻塞离线学习。
+- `applyUpdate()` 仅在 `apk.usable === true`（`apkSize > 0` 且 `apkSha256` 为 64 位 hex）且 `inAppSupported()` 时调用 `WenyanUpdate.downloadVerified(primary, fallback, sha256, size)`；否则降级打开官网下载页并提示「安装包尚未就绪」。
+- 原生层下载到应用私有目录 `.part` 临时文件，流式计算 SHA-256 与大小；校验失败删除临时文件并回调 `verify_failed`，自动切换备用源，通过后才经 `ApkProvider` 调起系统安装器。用户取消安装、被杀进程、断网均保留学习数据，下次启动可重试。
+
+## 6. 作者端内容维护与发布检查清单
+
+### 6.1 内容维护流程
+
+1. 词库增改只改 `src/data/` 下的真实语料，不编造释义、出处、翻译；补充例句统一放 `examplesExtra.js`。
+2. 运行 `node scripts/validate-content.mjs`；失败时按 `源文件 :: 词条/义项/字段` 定位修复（V01 基础字段、V02 义项重复、V03 例句与义译缺失、V04 占位文本、V05 标签冲突、V06 干扰项不足、V07 例句与义项错配、V08 出处交叉提示、V09 句式引用）。
+3. 如显式标注 `importance` / `knowledgeType` / `sourceTags`，值须符合 `scripts/validate-content.mjs` 白名单，且不得与既有语料矛盾。
+4. 递增五处版本号（见 `release-gate.mjs` 校验项）并在 `src/update.js` 的 `RELEASE_NOTES` 增补日志。
+
+### 6.2 发布检查清单（每项必须打勾）
+
+- [ ] `node scripts/validate-content.mjs` → `CONTENT_PASS: YES`
+- [ ] `node tests/p1p2-check.mjs` → 0 失败
+- [ ] `node scripts/release-gate.mjs` → 全项通过，APK 大小与 SHA-256 与清单一致
+- [ ] `node tests/p0-browser-check.mjs`、`node tests/wording-audit-check.mjs`、`node tests/p1p2-browser-check.mjs` → 0 失败、0 JS 异常
+- [ ] `adb install -r /workspace/背语雁.apk` 覆盖安装成功，旧进度、错词本与设置不丢失
+- [ ] 手动检查更新 → 下载 → 校验 → 安装链路实测通过
+- [ ] 上传 APK 与校验文件后，再上传清单；公网 `curl -I` 与 `sha256sum` 核对一致
+
+## 7. 手工测试矩阵
+
+| 维度 | 覆盖项 |
+|---|---|
+| Android 版本 | 8 / 10 / 12 / 14（focus：未知来源授权、安装 Intent、WebView localStorage） |
+| 网络 | Wi-Fi / 移动网络 / 飞行模式 / 弱网超时 |
+| 中断与恢复 | 下载中断、切后台、杀进程、安装取消、低存储、重复检查 |
+| 清单异常 | 404、JSON 损坏、`product` 不匹配、`apkSize=0` / 空 SHA-256、版本码降级 |
+| 下载与校验 | SHA-256 不匹配、大小不符、备用地址切换、伪协议 CDN 拦截 |
+| 学习主流程 | 首启三步引导、Q1/Q2 判分、手滑改判、长按跳过、断点续学、闪卡随机、温习独立界面、错词重测、周报与备份恢复 |
+| 无障碍与显示 | 深色 / 护眼 / 字号 90%~115%、横屏 / 小屏、触控热区 ≥44px、软键盘避让 |
+
+## 8. 风险与失败回滚手册
+
+| 风险 | 现象 | 回滚动作 | 学习数据影响 |
+|---|---|---|---|
+| 清单发布后 APK 不可达 | 用户下载失败 | 恢复上一版 `version.json` / `app-update.json`；保留各历史 APK 至少 2 个版本 | 无 |
+| 清单 SHA-256 / 大小不匹配 | 校验失败、不调起安装器 | 立即用上一版清单回滚，重新上传正确 APK 后重跑 `gen-manifests.mjs` | 无 |
+| 新 APK 严重缺陷 | 崩溃或功能异常 | GitHub Pages 恢复上一版清单与 APK；用户端旧版继续使用，不强制升级；修复后递增版本码再发（禁止降级） | 无（localStorage 按应用数据保留） |
+| 内容错漏 | 义译 / 出处错误 | 回退 `src/data/` 对应条目并提交修正版，跑 `validate-content.mjs` + 递增版本重新发布 | 无 |
+| 签名密钥丢失 | 无法覆盖升级 | 从安全备份恢复 `android/beiyuyan.keystore`；严禁新建 keystore（需用户导出 JSON 备份后重装） | 需手动导出/导入备份 |
+
+任何失败发布都遵循：**先回滚清单 → 保留旧 APK → 客户端继续旧版 → 修复后以更高 `versionCode` 重发**；不删除 localStorage 业务键，不执行静默降级安装。
+
+## 9. 隐私与已知限制
+
+- 全部学习功能离线可用；检查更新仅 GET 本站版本清单与更新包，无账号、无埋点、无第三方域名。详见 `/privacy.html`。
+- `sources[].url` 仅作溯源文本，App 内不渲染为可点击外链。
+- 跨设备迁移请使用「我的 → 数据备份 / 恢复」导出明文 JSON；同一签名覆盖升级自动保留进度。
+- 生成器与测试依赖本地 Node / Python / Android SDK 工具链，构建全程不联网。
+
+## 10. 下一步可执行任务
+
+| # | 角色 | 产出物 | 验收标准 |
+|---|---|---|---|
+| 1 | 内容编辑 | 补齐通假字专字段与更多教材篇目标签 | `validate-content.mjs` 中 `待标注` 占位显著减少，且 0 失败 |
+| 2 | 测试工程师 | Android 8/10/12/14 真机手工测试矩阵报告 | 全部场景按第 7 节逐项通过，覆盖未知来源拒绝与安装取消 |
+| 3 | 发布负责人 | 灰度/渠道字段扩展与 ETag/Cache-Control 上线核验 | 旧客户端忽略新增字段正常升级；清单响应带 `must-revalidate` |
+| 4 | UI 设计师 | 折叠态与深色/护眼视觉走查及小屏截图 | 6 Tab 无裁切、触控热区 ≥44px、无硬编码纯白纯黑 |
+| 5 | 维护开发者 | 历史 APK 归档与发布门禁 CI 化 | 保留至少 2 个历史签名 APK；PR 合并前自动跑门禁与回归 |
