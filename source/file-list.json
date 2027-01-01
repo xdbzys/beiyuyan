@@ -110,9 +110,9 @@
     },
     {
       "path": "scripts/gen-manifests.mjs",
-      "size": 28426,
+      "size": 28827,
       "text": true,
-      "lines": 593
+      "lines": 600
     },
     {
       "path": "scripts/pack-source.py",
@@ -182,9 +182,9 @@
     },
     {
       "path": "src/pagesExtra.jsx",
-      "size": 43235,
+      "size": 44116,
       "text": true,
-      "lines": 831
+      "lines": 839
     },
     {
       "path": "src/pagesFlash.jsx",
@@ -230,15 +230,15 @@
     },
     {
       "path": "src/ui.jsx",
-      "size": 38534,
+      "size": 38772,
       "text": true,
-      "lines": 863
+      "lines": 869
     },
     {
       "path": "src/update.js",
-      "size": 54567,
+      "size": 56101,
       "text": true,
-      "lines": 1120
+      "lines": 1152
     },
     {
       "path": "src/wordFull.jsx",
@@ -415,6 +415,12 @@
       "lines": 67
     },
     {
+      "path": "tests/update-cache-check.mjs",
+      "size": 10961,
+      "text": true,
+      "lines": 206
+    },
+    {
       "path": "tests/v110-check.mjs",
       "size": 13257,
       "text": true,
@@ -518,7 +524,7 @@
     },
     {
       "path": "android/assets/index.html",
-      "size": 1144146,
+      "size": 1145744,
       "text": true,
       "lines": 109
     },
@@ -638,9 +644,9 @@
     },
     {
       "path": "android/src/com/beiyuyan/wenyan/MainActivity.java",
-      "size": 33272,
+      "size": 41026,
       "text": true,
-      "lines": 745
+      "lines": 894
     }
   ],
   "zip": "beiyuyan-source.zip"
