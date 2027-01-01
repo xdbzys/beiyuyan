@@ -53,7 +53,8 @@ import java.util.regex.Matcher;
  *   <li>{@code WenyanVolume.setEnabled()} 接收页面「音量键翻题」开关状态，
  *       开启后 {@link #onKeyDown} 拦截音量上 / 下键转发给页面翻到下一题
  *       （背群英同款），关闭时交回系统正常调音量；</li>
- *   <li>{@code WenyanUpdate} 应用内下载、SHA-256 校验与系统安装器调起；</li>
+ *   <li>{@code WenyanUpdate} 应用内下载（支持 Range 断点续传）、SHA-256 校验、
+ *       同版本已校验安装包缓存复用与系统安装器调起，退出安装后重进不再重复下载；</li>
  *   <li>{@code WenyanBackup} 把全量数据快照同步写进 App 私有文件，
  *       WebView 的 localStorage 被系统清理后仍能在启动时自动恢复，数据不丢失；</li>
  *   <li>{@code WenyanBack} 让页面上报「是否还能再退一级」，实现逐级返回。</li>
@@ -132,6 +133,14 @@ public final class MainActivity extends Activity {
 
     /** 承载全部界面的 WebView，返回键与销毁时需要使用。 */
     private WebView webView = null;
+
+    /**
+     * 已调起系统安装器、尚未得到安装结果（用户可能确认安装，也可能取消退出返回）。
+     * 仅在 install() 中置 true，在从安装界面返回时于 onResume 清零并通知页面
+     * 「安装包仍在，可直接重新打开安装界面」，避免页面永久停在「正在打开安装界面…」。
+     */
+    private volatile boolean awaitingInstallResult = false;
+    private volatile long installLaunchedAt = 0L;
 
 
     @Override
@@ -519,7 +528,7 @@ public final class MainActivity extends Activity {
         }
 
         /** 把进度 / 状态回传给页面（必须在 UI 线程调用 evaluateJavascript）。 */
-        private void report(final int percent, final String status) {
+        private void reportJs(final int percent, final String status) {
             runOnUiThread(() -> {
                 WebView web = webView;
                 if (web == null) return;
@@ -533,7 +542,11 @@ public final class MainActivity extends Activity {
             });
         }
 
-        /** 调起系统安装器；失败回传 error。 */
+        private void report(final int percent, final String status) {
+            reportJs(percent, status);
+        }
+
+        /** 调起系统安装器；失败回传 error。安装包保留在私有目录，取消安装后可直接复装。 */
         private void install(File apk) {
             if (apk == null || !apk.exists()) {
                 report(-1, "error");
@@ -546,9 +559,12 @@ public final class MainActivity extends Activity {
                     intent.setDataAndType(uri, APK_MIME);
                     intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
                     intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                    installLaunchedAt = System.currentTimeMillis();
+                    awaitingInstallResult = true;
                     startActivity(intent);
                     report(100, "installing");
                 } catch (Exception ignored) {
+                    awaitingInstallResult = false;
                     report(-1, "error");
                 }
             });
@@ -561,7 +577,26 @@ public final class MainActivity extends Activity {
         }
 
         /**
+         * 查询私有目录里是否已有与目标版本一致、通过 SHA-256 校验的完整安装包。
+         * 供页面判断「已下载完成，可直接安装」，不产生任何网络请求或文件改动。
+         */
+        @JavascriptInterface
+        public boolean hasCachedApk(String expectedSha, long expectedSize) {
+            String sha = expectedSha == null ? "" : expectedSha.trim().toLowerCase(Locale.ROOT);
+            long size = expectedSize > 0 ? expectedSize : -1L;
+            File dir = apkDir();
+            if (dir == null) return false;
+            return cacheMatches(new File(dir, APK_FILE_NAME), sha, size);
+        }
+
+        /**
          * 带完整性校验的应用内下载。
+         *
+         * <p>修复「退出安装后又要重新下载」：进入下载流程前先校验已缓存的
+         * {@code update.apk} 是否与清单期望 SHA-256 / 大小一致；一致则直接调起安装器，
+         * 不联网、不删缓存。版本变化或缓存损坏时才清理旧包并下载新包。
+         * 下载中断后的 {@code update.apk.part} 支持 HTTP Range 断点续传，
+         * 最终仍以整包 SHA-256 为准，绝不把残缺包交给安装器。
          *
          * @param primaryUrl   主源直链（清单 apkUrlCdn 或 apkUrl）
          * @param fallbackUrl  备用源直链（可空）
@@ -583,6 +618,13 @@ public final class MainActivity extends Activity {
                 }
                 File part = new File(dir, APK_PART_FILE_NAME);
                 File finalApk = new File(dir, APK_FILE_NAME);
+                // 命中同版本已校验缓存：直接复装，不再重复下载。
+                if (cacheMatches(finalApk, sha, size)) {
+                    install(finalApk);
+                    return;
+                }
+                // 缓存是旧版本或已损坏，清理后再下新包。
+                cleanup(finalApk);
                 boolean sawVerifyFail = false;
                 for (String raw : sources) {
                     if (raw == null || raw.trim().isEmpty()) continue;
@@ -610,26 +652,90 @@ public final class MainActivity extends Activity {
             }).start();
         }
 
-        /** 下载到临时文件并流式计算 SHA-256；大小或哈希不匹配一律删除并返回 false。 */
+        /**
+         * 校验已落盘 APK 是否与清单期望值一致。
+         * 要求 SHA-256 非空且严格相等；期望大小 >0 时同时比对长度，杜绝旧版本或半包误命中。
+         */
+        private boolean cacheMatches(File apk, String sha, long size) {
+            if (apk == null || !apk.isFile() || sha.isEmpty()) return false;
+            if (apk.length() < 1024) return false;
+            if (size > 0 && apk.length() != size) return false;
+            MessageDigest digest;
+            try {
+                digest = MessageDigest.getInstance("SHA-256");
+            } catch (Exception ignored) {
+                return false;
+            }
+            FileInputStream fis = null;
+            try {
+                fis = new FileInputStream(apk);
+                byte[] buf = new byte[16384];
+                int n;
+                while ((n = fis.read(buf)) > 0) digest.update(buf, 0, n);
+                return sha.equals(hexOf(digest.digest()));
+            } catch (Exception ignored) {
+                return false;
+            } finally {
+                try { if (fis != null) fis.close(); } catch (Exception ignored) { /* 忽略 */ }
+            }
+        }
+
+        /** 下载到临时文件并流式计算 SHA-256；支持 Range 续传，整包校验失败时退化为全量重下一次。 */
         private boolean downloadAndVerify(String target, File part, String sha, long size) {
+            long resumeFrom = (size > 0 && part.isFile()
+                    && part.length() > 0 && part.length() < size) ? part.length() : 0L;
+            if (downloadOnce(target, part, sha, size, resumeFrom)) return true;
+            cleanup(part);
+            // 续传若因服务端 Range 实现异常 / 缓存代理返回错片段而失败，全量重下一次。
+            if (resumeFrom > 0 && downloadOnce(target, part, sha, size, 0L)) return true;
+            cleanup(part);
+            return false;
+        }
+
+        /** 单次下载尝试：resumeFrom>0 时请求 Range，仅收到 206 且起点一致才追加。 */
+        private boolean downloadOnce(String target, File part, String sha, long size, long resumeFrom) {
             HttpURLConnection conn = null;
             InputStream in = null;
             FileOutputStream fos = null;
             try {
-                cleanup(part);
                 conn = (HttpURLConnection) new URL(target).openConnection();
                 conn.setConnectTimeout(15000);
                 conn.setReadTimeout(20000);
                 conn.setInstanceFollowRedirects(true);
                 conn.setRequestProperty("Accept-Encoding", "identity");
+                if (resumeFrom > 0) {
+                    conn.setRequestProperty("Range", "bytes=" + resumeFrom + "-");
+                }
                 final int code = conn.getResponseCode();
                 if (code < 200 || code >= 300) throw new IOException("HTTP " + code);
-                final long total = conn.getContentLength();
+                final String rangeHeader = conn.getHeaderField("Content-Range");
+                final boolean append = (code == 206 && resumeFrom > 0);
+                if (append && rangeStart(rangeHeader) != resumeFrom) return false;
+                long total = append ? rangeTotal(rangeHeader) : conn.getContentLength();
+                if (total <= 0 && size > 0) total = size;
                 MessageDigest digest = sha.isEmpty() ? null : MessageDigest.getInstance("SHA-256");
-                in = conn.getInputStream();
-                fos = new FileOutputStream(part);
-                byte[] buf = new byte[16384];
                 long got = 0;
+                if (append) {
+                    // 流式喂入已有片段以计算整包哈希，避免整文件读入内存。
+                    FileInputStream existing = null;
+                    try {
+                        existing = new FileInputStream(part);
+                        byte[] buf = new byte[16384];
+                        int n;
+                        while ((n = existing.read(buf)) > 0) {
+                            if (digest != null) digest.update(buf, 0, n);
+                            got += n;
+                        }
+                    } finally {
+                        try { if (existing != null) existing.close(); } catch (Exception ignored) { /* 忽略 */ }
+                    }
+                    if (got != resumeFrom) return false;
+                    fos = new FileOutputStream(part, true);
+                } else {
+                    fos = new FileOutputStream(part);
+                }
+                in = conn.getInputStream();
+                byte[] buf = new byte[16384];
                 long lastPct = -1;
                 int n;
                 while ((n = in.read(buf)) > 0) {
@@ -663,6 +769,28 @@ public final class MainActivity extends Activity {
                 try { if (in != null) in.close(); } catch (Exception ignored) { /* 忽略 */ }
                 try { if (conn != null) conn.disconnect(); } catch (Exception ignored) { /* 忽略 */ }
             }
+        }
+
+        /** 解析 Content-Range: bytes <start>-<end>/<total> 的起始字节；无法解析返回 -1。 */
+        private long rangeStart(String header) {
+            if (header == null) return -1L;
+            String s = header.trim();
+            if (s.regionMatches(true, 0, "bytes", 0, 5)) s = s.substring(5).trim();
+            int slash = s.indexOf('/');
+            if (slash >= 0) s = s.substring(0, slash);
+            int dash = s.indexOf('-');
+            if (dash <= 0) return -1L;
+            try { return Long.parseLong(s.substring(0, dash).trim()); }
+            catch (Exception ignored) { return -1L; }
+        }
+
+        /** 解析 Content-Range: bytes <start>-<end>/<total> 的总字节数；未知返回 -1。 */
+        private long rangeTotal(String header) {
+            if (header == null) return -1L;
+            int slash = header.lastIndexOf('/');
+            if (slash < 0) return -1L;
+            try { return Long.parseLong(header.substring(slash + 1).trim()); }
+            catch (Exception ignored) { return -1L; }
         }
 
         /** 删除临时文件，失败不留半包。 */
@@ -732,6 +860,27 @@ public final class MainActivity extends Activity {
             return true;
         }
         return super.onKeyDown(keyCode, event);
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        // 从系统安装界面返回：区分「刚调起安装器的瞬时回调」与「用户看完安装界面后退出」。
+        // 部分机型在 startActivity 后极短时间内会先回调一次 onResume，故用 500ms 去抖。
+        if (awaitingInstallResult && System.currentTimeMillis() - installLaunchedAt > 500L) {
+            awaitingInstallResult = false;
+            runOnUiThread(() -> {
+                WebView web = webView;
+                if (web == null) return;
+                try {
+                    web.evaluateJavascript(
+                            "window.__wenyanApkProgress && window.__wenyanApkProgress(100,'installing_back')",
+                            null);
+                } catch (Exception ignored) {
+                    // 页面已销毁时忽略。
+                }
+            });
+        }
     }
 
     @Override
