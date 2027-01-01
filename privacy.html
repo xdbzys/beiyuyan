@@ -3,24 +3,24 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="theme-color" content="#C62828">
+  <meta name="theme-color" content="#A63A2A">
   <title>隐私说明 · 背语雁</title>
   <meta name="description" content="背语雁隐私说明：核心功能完全离线，不收集或上传任何学习数据，检查更新仅访问本站版本清单，无第三方统计。">
   <link rel="icon" type="image/svg+xml" href="./app/icon.svg">
   <script>(function(){try{var t=localStorage.getItem('beiyuyan_site_theme');if(t==='dark'||t==='light'){document.documentElement.setAttribute('data-theme',t);}}catch(e){}})();</script>
   <style>
-    /* 主色与软件图标（红底黑「言」）保持一致 */
+    /* 与软件「宣纸朱墨」主题同一套令牌 */
     :root{
-      --primary:#C62828;--primary-dark:#A61B1B;--primary-deep:#7F1414;
-      --bg:#FFF6F5;--bg2:#ffffff;--card:#ffffff;--ink:#1e293b;
-      --muted:#64748b;--rule:#F3D9D6;--chip:#FDECEA;
-      --shadow:0 8px 30px rgba(127,20,20,.09);
+      --primary:#A63A2A;--primary-dark:#7F2A1D;--primary-deep:#5E1F15;
+      --bg:#F4EEE1;--bg2:#FBF6EB;--card:#FFFDF8;--ink:#2a211b;
+      --muted:#6e5f51;--rule:#E3D7C2;--chip:#F6E3DA;
+      --shadow:0 8px 30px rgba(90,45,25,.10);
     }
     html[data-theme="dark"]{
-      --primary:#E57373;--primary-dark:#EF9A9A;--primary-deep:#FFCDD2;
-      --bg:#171213;--bg2:#241a1a;--card:#201818;--ink:#f5efee;
-      --muted:#b9a5a3;--rule:#3d2a2a;--chip:#331f1f;
-      --shadow:0 8px 30px rgba(0,0,0,.35);
+      --primary:#E08A6F;--primary-dark:#EDA085;--primary-deep:#F2B9A5;
+      --bg:#17151a;--bg2:#1F1C22;--card:#211F26;--ink:#efe6d6;
+      --muted:#b9ab9b;--rule:#3a342c;--chip:#33211c;
+      --shadow:0 8px 30px rgba(0,0,0,.38);
     }
     *{margin:0;padding:0;box-sizing:border-box}
     body{font-family:system-ui,"PingFang SC","Microsoft YaHei",sans-serif;
@@ -168,7 +168,7 @@
       var btn = document.getElementById('themeBtn');
       if (btn) btn.textContent = v === 'dark' ? '浅色' : '深色';
       var meta = document.querySelector('meta[name="theme-color"]');
-      if (meta) meta.setAttribute('content', v === 'dark' ? '#171213' : '#C62828');
+      if (meta) meta.setAttribute('content', v === 'dark' ? '#17151a' : '#A63A2A');
       try { localStorage.setItem(KEY, v); } catch (e) { /* 忽略 */ }
     }
     var saved = '';
