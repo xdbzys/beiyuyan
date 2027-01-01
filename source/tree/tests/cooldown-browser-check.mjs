@@ -51,7 +51,12 @@ async function main() {
 
   // 先导航一次，再手动清 key 并设置测试用设置，最后 reload（避免注入脚本每次导航都清掉设置）
   clearErrors(cdp);
-  await cdp.send('Page.navigate', { url: FILE_URL }); await sleep(1200);
+  await cdp.send('Page.navigate', { url: FILE_URL });
+  for (let i = 0; i < 30; i += 1) {
+    await sleep(200);
+    const n = await cdp.eval(`document.querySelectorAll('.tabbar button').length`);
+    if (n >= 6) break;
+  }
   await cdp.eval(`try{${JSON.stringify(KEYS)}.forEach(function(k){localStorage.removeItem(k);localStorage.removeItem(k+'__bak');});}catch(e){}`);
 
   // A) 挂载 + Tab

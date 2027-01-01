@@ -13,11 +13,19 @@ function assert(ok, label, detail = '') {
   console.log((ok ? 'PASS ' : 'FAIL ') + label + (detail ? '  ' + detail : ''));
   if (!ok) fails++;
 }
+// 模拟「比当前产物高一个次版本」的清单：随 src/update.js 版本自动递增，
+// 避免每次发版后旧常量被判为无更新。
+const appSrc = fs.readFileSync('/workspace/wenyan-recite/src/update.js', 'utf8');
+const curVer = /APP_VERSION\s*=\s*'([^']+)'/.exec(appSrc)[1];
+const curCode = Number(/APP_VERSION_CODE\s*=\s*(\d+)/.exec(appSrc)[1]);
+const verParts = curVer.split('.');
+const mockVer = [verParts[0], String(Number(verParts[1]) + 1), '0'].join('.');
+const mockCode = curCode + 1;
 const BASE_MANIFEST = {
   product: '背语雁', packageName: 'com.beiyuyan.wenyan',
-  version: '1.20.0', versionCode: 137, apkVersion: '1.20.0', apkVersionCode: 137,
+  version: mockVer, versionCode: mockCode, apkVersion: mockVer, apkVersionCode: mockCode,
   webVersion: '1.18.5', webVersionCode: 134, minVersionCode: 100, releaseDate: '2026-12-27',
-  apkUrl: './背文雁.apk', apkUrlCdn: '', changelog: 'v1.20.0 验证清单'
+  apkUrl: './背文雁.apk', apkUrlCdn: '', changelog: 'v' + mockVer + ' 验证清单'
 };
 function writeManifest(patch) {
   fs.writeFileSync(MOCK_DIR + '/version.json',

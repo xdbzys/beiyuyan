@@ -32,9 +32,9 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { appTip } from './core.js';
 
 /** 本地页面三段版本号，与清单 version / apkVersion / webVersion / versionName 一致。 */
-export const APP_VERSION = '1.20.0';
+export const APP_VERSION = '1.21.0';
 /** 本地版本码，与 APK android:versionCode / versionCode 一致。 */
-export const APP_VERSION_CODE = 137;
+export const APP_VERSION_CODE = 138;
 /** 产品标识，清单双重校验字段之一。 */
 export const PRODUCT = '背语雁';
 /** 安卓包名，清单双重校验字段之一。 */
@@ -70,6 +70,17 @@ const LAST_VERSION_KEY = 'wenyan_last_version';
  * 官网 deploy/changelog.json 由此同源生成，二者内容保持一致。
  */
 export const RELEASE_NOTES = [
+  {
+    version: 'v1.21.0',
+    items: [
+      '全新 · 界面换为「宣纸朱墨」书卷主题：暖宣纸底、朱砂主色、宋体标题与描金细线；浅色 / 深色 / 护眼三套主题同步重做',
+      '新增 · 全局动效：页面切换、换题入场、选项对错反馈（正确轻弹 / 错误轻抖）、底部导航胶囊指示、闪卡入场、引导上滑与弹窗浮现',
+      '新增 · 今日任务卡加入进度条与「日课」卷首水印，开始学习后收起为细条',
+      '优化 · 顶栏、主按钮、词库三板块、词条详情、闪卡卡面、空态与提示统一为同一套宣纸令牌，彩色开关改为低饱和东方色盘',
+      '修复 · 切换底部栏目时回到页面顶部，不再把上一页的滚动位置带过去',
+      '优化 · 辅助文字对比度提升，键盘聚焦显示描边；动效会遵循系统的「减少动态效果」设置'
+    ]
+  },
   {
     version: 'v1.20.0',
     items: [

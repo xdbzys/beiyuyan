@@ -1017,6 +1017,7 @@ export function LearnPage(props) {
     const doneToday = Number(todayTask.todayDone || 0);
     const estimate = Math.max(1, Math.ceil((newLearn + dueReview) * 0.5));
     const complete = todayTask.total > 0 && doneToday >= todayTask.total;
+    const pct = todayTask.total > 0 ? Math.min(100, Math.round(doneToday / todayTask.total * 100)) : 0;
 
     function scrollToQuestion() {
       setTodayStarted(true);
@@ -1043,6 +1044,16 @@ export function LearnPage(props) {
           <span className="todayTaskProgress">{doneToday} / {todayTask.total || 0} 题</span>
         </div>
         {complete ? <p className="todayTaskDone">今天的目标已达成，可以复盘错词或继续加练。</p> : null}
+        <div
+          className="todayTaskMeter"
+          role="progressbar"
+          aria-label="今日任务进度"
+          aria-valuemin={0}
+          aria-valuemax={100}
+          aria-valuenow={pct}
+        >
+          <i style={{ width: pct + '%' }} />
+        </div>
         <div className="todayTaskGrid">
           <div><b>{newLearn}</b><span>今日新词</span></div>
           <div><b>{dueReview}</b><span>待温习</span></div>
@@ -1335,7 +1346,7 @@ export function LearnPage(props) {
           ) : renderMasterProgress()}
           {phase === 'EMPTY' ? emptyQueueView : (phase === 'SUMMARY' ? renderSummary() : (
             current ? (
-              <div className="card">
+              <div className="card" key={unit.unitId}>
                 <div className="cardMeta">
                   <span className="posTag">{unit.word.category}</span>
                   <span className="scopeTag">{unit.example && unit.example.exam ? '高考真题' : (exampleScope === 'in' ? '课内' : (exampleScope === 'out' ? '课外' : '全部'))}</span>

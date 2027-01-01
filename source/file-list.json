@@ -8,9 +8,9 @@
     },
     {
       "path": "index.html",
-      "size": 1732,
+      "size": 2189,
       "text": true,
-      "lines": 34
+      "lines": 41
     },
     {
       "path": "package-lock.json",
@@ -110,9 +110,9 @@
     },
     {
       "path": "scripts/gen-manifests.mjs",
-      "size": 27414,
+      "size": 28331,
       "text": true,
-      "lines": 582
+      "lines": 593
     },
     {
       "path": "scripts/pack-source.py",
@@ -152,9 +152,9 @@
     },
     {
       "path": "src/main.jsx",
-      "size": 15445,
+      "size": 15824,
       "text": true,
-      "lines": 323
+      "lines": 331
     },
     {
       "path": "src/microQuiz.js",
@@ -176,15 +176,15 @@
     },
     {
       "path": "src/pagesFlash.jsx",
-      "size": 16419,
+      "size": 16446,
       "text": true,
       "lines": 373
     },
     {
       "path": "src/pagesLearn.jsx",
-      "size": 68201,
+      "size": 68602,
       "text": true,
-      "lines": 1425
+      "lines": 1436
     },
     {
       "path": "src/pagesLibrary.jsx",
@@ -200,9 +200,9 @@
     },
     {
       "path": "src/styles.css",
-      "size": 96611,
+      "size": 119806,
       "text": true,
-      "lines": 1499
+      "lines": 2100
     },
     {
       "path": "src/ui.jsx",
@@ -212,9 +212,9 @@
     },
     {
       "path": "src/update.js",
-      "size": 52620,
+      "size": 53553,
       "text": true,
-      "lines": 1098
+      "lines": 1109
     },
     {
       "path": "src/wordFull.jsx",
@@ -236,9 +236,9 @@
     },
     {
       "path": "tests/cooldown-browser-check.mjs",
-      "size": 7248,
+      "size": 7398,
       "text": true,
-      "lines": 126
+      "lines": 131
     },
     {
       "path": "tests/cooldown-persist-check.mjs",
@@ -296,9 +296,9 @@
     },
     {
       "path": "tests/p0-browser-check.mjs",
-      "size": 8388,
+      "size": 8921,
       "text": true,
-      "lines": 146
+      "lines": 154
     },
     {
       "path": "tests/p0-hardening-check.mjs",
@@ -470,9 +470,9 @@
     },
     {
       "path": "android/assets/index.html",
-      "size": 1084456,
+      "size": 1104067,
       "text": true,
-      "lines": 102
+      "lines": 109
     },
     {
       "path": "android/assets/update-config.js",

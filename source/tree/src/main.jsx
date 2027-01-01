@@ -106,7 +106,7 @@ function App() {
     document.documentElement.setAttribute('data-theme', theme);
     const meta = document.querySelector('meta[name="theme-color"]');
     if (meta) {
-      meta.setAttribute('content', theme === 'dark' ? '#0f172a' : (theme === 'eye' ? '#dcecdd' : '#3b82f6'));
+      meta.setAttribute('content', theme === 'dark' ? '#17151a' : (theme === 'eye' ? '#dfe9dc' : '#f4eee1'));
     }
   }, [settings.theme]);
 
@@ -117,6 +117,12 @@ function App() {
     document.documentElement.style.setProperty('--byy-font-scale', String(value));
     try { window.localStorage.setItem('byy_font_scale', String(value)); } catch (e) { /* 忽略 */ }
   }, [settings.fontScale]);
+
+  // 切换底部 Tab 时回到页面顶部，避免上一页的滚动位置带到新页面（如答题滚到题目后切词库）。
+  useEffect(function () {
+    if (nav.reviewOpen && nav.reviewUnits && nav.reviewUnits.length) return;
+    try { window.scrollTo(0, 0); } catch (e) { /* 忽略 */ }
+  }, [tab]);
 
   /** 设置与导航都用「补丁合并」，避免调用方传部分字段时覆盖其余状态。 */
   function patchSettings(patch) {
@@ -287,7 +293,9 @@ function App() {
         } aria-hidden={reviewing || tab === 'learn' ? undefined : 'true'}>
           <LearnPage active={reviewing || tab === 'learn'} standalone={reviewing} />
         </div>
-        {reviewing ? null : (tab === 'learn' ? null : renderPage())}
+        {reviewing ? null : (tab === 'learn' ? null : (
+          <div className="pageSwap" key={tab}>{renderPage()}</div>
+        ))}
         {reviewing ? null : <TabBar />}
         <TipLayer />
         <ConfirmLayer state={confirmState} onClose={function () { setConfirmState(null); }} />

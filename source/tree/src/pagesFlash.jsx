@@ -190,7 +190,7 @@ export function FlashPanel(props) {
         onChange={changeDisplay}
       />
 
-      <div className="flashCard">
+      <div className="flashCard" key={word.id || word.char}>
         <div className="flashTop">
           <span className="posTag">{word.pos}</span>
           <span className="catTag">{word.category}</span>
