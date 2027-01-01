@@ -812,9 +812,15 @@ export function UpdateSplash() {
             {lines.map(function (line, i) { return <div className="splashLogLine" key={i}>{line}</div>; })}
           </div>
         ) : null}
-        <p className="splashNote">此处仅作版本提示，不会自动更新；点击「立即更新」后才会下载安装包。</p>
+        <p className="splashNote">
+          {update.apkCached
+            ? '安装包已下载并校验完成，点击即可直接打开安装界面，不会重复下载。'
+            : '此处仅作版本提示，不会自动更新；点击「立即更新」后才会下载安装包。'}
+        </p>
         <div className="splashBtns">
-          <button className="primary" onClick={function () { setClosed(true); if (update.applyUpdate) update.applyUpdate(); }}>立即更新</button>
+          <button className="primary" onClick={function () { setClosed(true); if (update.applyUpdate) update.applyUpdate(); }}>
+            {update.apkCached ? '打开安装界面' : '立即更新'}
+          </button>
           <button className="navBtn" onClick={function () { setClosed(true); }}>以后再说</button>
         </div>
         <button
