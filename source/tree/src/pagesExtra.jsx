@@ -760,7 +760,9 @@ export function MePage() {
                     ? '下载中 ' + (update.downloadProgress || 0) + '%'
                     : (update.downloadStatus === 'verifying'
                       ? '正在校验安装包…'
-                      : (update.inAppSupported ? '下载并更新' : (update.applying ? '更新中…' : '立即更新')))}
+                      : (update.apkCached || update.downloadStatus === 'installing_back'
+                        ? '打开安装界面'
+                        : (update.inAppSupported ? '下载并更新' : (update.applying ? '更新中…' : '立即更新'))))}
                 </button>
                 <button className="navBtn" onClick={function () { setDismissed(true); }}>暂不更新</button>
               </div>
@@ -771,7 +773,13 @@ export function MePage() {
                 </div>
               ) : null}
               {update.downloadStatus === 'installing' ? (
-                <p className="hintTip">校验通过，正在打开安装界面…</p>
+                <p className="hintTip">校验通过，正在打开安装界面… 若退出安装，返回后可直接重新打开，无需重新下载。</p>
+              ) : null}
+              {update.downloadStatus === 'installing_back' ? (
+                <p className="hintTip">安装包已下载并校验完成，已保留在软件内；点「打开安装界面」即可继续安装，不会重新下载。</p>
+              ) : null}
+              {update.apkCached && update.downloadStatus !== 'installing_back' && update.downloadStatus !== 'installing' ? (
+                <p className="hintTip">安装包已就绪，点「打开安装界面」直接安装，无需重新下载。</p>
               ) : null}
               {update.downloadStatus === 'verify_failed' ? (
                 <p className="hintTip">
@@ -790,7 +798,7 @@ export function MePage() {
                 <p className="hintTip">已打开下载页，请在浏览器里完成下载与安装。</p>
               ) : null}
               <p className="hintTip">
-                安卓版点「下载并更新」会在软件内直接下载安装包，下载完自动跳到安装界面，点一次「安装」即可，不用再开浏览器。网页版直接换成新页面。进度、错词本与设置会自动保留。
+                安卓版点「下载并更新」会在软件内直接下载并校验安装包，下载完自动跳到安装界面，点一次「安装」即可，不用再开浏览器；若退出安装，已下载的安装包会保留，返回后点「打开安装界面」即可继续，不会重新下载。网页版直接换成新页面。进度、错词本与设置会自动保留。
               </p>
             </div>
           ) : null}
