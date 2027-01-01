@@ -32,9 +32,9 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { appTip } from './core.js';
 
 /** 本地页面三段版本号，与清单 version / apkVersion / webVersion / versionName 一致。 */
-export const APP_VERSION = '1.23.1';
+export const APP_VERSION = '1.23.2';
 /** 本地版本码，与 APK android:versionCode / versionCode 一致。 */
-export const APP_VERSION_CODE = 140;
+export const APP_VERSION_CODE = 141;
 /** 产品标识，清单双重校验字段之一。 */
 export const PRODUCT = '背语雁';
 /** 安卓包名，清单双重校验字段之一。 */
@@ -70,6 +70,13 @@ const LAST_VERSION_KEY = 'wenyan_last_version';
  * 官网 deploy/changelog.json 由此同源生成，二者内容保持一致。
  */
 export const RELEASE_NOTES = [
+  {
+    version: 'v1.23.2',
+    items: [
+      '修复 · 更新时退出系统安装界面后再次点更新不再重复下载：同版本已校验安装包直接复用并秒开安装界面，页面明确提示「打开安装界面」',
+      '完善 · 下载中断支持断点续传，最终仍以整包 SHA-256 校验为准；版本变化或缓存损坏时自动清理旧包重下',
+    ]
+  },
   {
     version: 'v1.23.1',
     items: [
@@ -863,8 +870,24 @@ const INITIAL_STATE = Object.freeze({
   applyResult: '',
   downloadProgress: 0,
   downloadStatus: '',
+  apkCached: false,
   lastCheckedAt: 0
 });
+
+/**
+ * 查询原生层是否已缓存与目标版本一致、校验通过的安装包。
+ * 网页版或旧壳没有 hasCachedApk 接口时返回 false，行为与旧版完全一致。
+ */
+export function cachedApkReady(info) {
+  try {
+    const bridge = window.WenyanUpdate;
+    return !!(bridge && typeof bridge.hasCachedApk === 'function'
+      && info && typeof info.apkSha256 === 'string' && APK_SHA256_RE.test(info.apkSha256)
+      && bridge.hasCachedApk(info.apkSha256, Number(info.apkSize) || 0));
+  } catch (error) {
+    return false;
+  }
+}
 
 /**
  * 版本更新控制器。在 App 根组件调用一次，返回值经 AppContext 传给「我的」页。
@@ -952,6 +975,7 @@ export function useUpdateCheck() {
           manifest: apkManifest ? apkManifest.data : prev.manifest,
           // 只把网页清单暂存起来，等用户点「立即更新」再用；此处绝不应用。
           webManifest: webManifest || prev.webManifest,
+          apkCached: isFileProtocol() && cachedApkReady(apk),
           checking: false,
           lastCheckedAt: Date.now()
         });
@@ -1080,15 +1104,22 @@ export function useUpdateCheck() {
   }, [check]);
 
   // 原生层下载 APK 时实时回传进度（percent 为 0-100，status 见 WenyanUpdate）。
+  // installing_back 表示用户从系统安装界面退出 / 取消返回，安装包已校验留在私有目录，
+  // 此时不再需要重新下载，点「打开安装界面」即可直接复装。
   // 注册一次即可：App 根组件只挂载一次，且软件版(file://) 不做整页热更新，
   // 不会因 document.write 而丢失此回调。
   useEffect(function () {
     try {
       window.__wenyanApkProgress = function (percent, status) {
+        const nextStatus = status || 'downloading';
         setState(function (prev) {
           return Object.assign({}, prev, {
             downloadProgress: percent < 0 ? prev.downloadProgress : percent,
-            downloadStatus: status || 'downloading'
+            downloadStatus: nextStatus,
+            apkCached: nextStatus === 'installing_back'
+              ? true
+              : (nextStatus === 'installing' || nextStatus === 'downloading'
+                || nextStatus === 'verifying' ? prev.apkCached : false)
           });
         });
       };
@@ -1109,6 +1140,7 @@ export function useUpdateCheck() {
     applyResult: state.applyResult,
     downloadProgress: state.downloadProgress,
     downloadStatus: state.downloadStatus,
+    apkCached: state.apkCached,
     inAppSupported: inAppSupported(),
     lastCheckedAt: state.lastCheckedAt,
     justUpdated: justUpdated,
