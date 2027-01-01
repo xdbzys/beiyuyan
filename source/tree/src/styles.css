@@ -721,8 +721,9 @@ body.dark .txtMark.isXu { color: #fbbf24; }
 .detailActions { display: flex; flex-wrap: wrap; gap: 8px; }
 .detailActions .primary { flex: 1 1 200px; }
 .detailActions .smallBtn { flex: 0 0 auto; }
-.textActions { display: flex; gap: 8px; margin-top: 4px; }
+.textActions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px; }
 .textActions .primary, .textActions .navBtn { flex: 1; }
+.textActions .dictEntryBtn { flex: 1 1 100%; }
 .textActions button:disabled { opacity: .45; cursor: not-allowed; }
 
 /* ================= v1.3.0：成分判题 / 闪卡背词 / 多音与古今异义标注 ================= */
@@ -2098,3 +2099,145 @@ html[data-theme="dark"] .topbar h1::before { color: #1c0f0a; background: linear-
 .todayTaskBar { animation: byyFadeUp 0.24s var(--byy-ease-standard); }
 .todayTaskDone { animation: byyFadeUp 0.24s var(--byy-ease-standard); }
 .reviewBanner { animation: byyFadeUp 0.24s var(--byy-ease-standard); }
+
+/* ---------- 20. 课文默写（v1.22） ---------- */
+.catTag.dictTag { background: var(--warning-light); color: var(--warning); border-color: rgba(150, 103, 29, 0.28); }
+.dictRecordLine { font-size: 12.5px; margin: 8px 0 12px; }
+.dictPage { padding-bottom: 24px; }
+.dictHead { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; flex-wrap: wrap; }
+.dictTitle { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1; }
+.dictTitle b { font-family: var(--byy-serif); font-size: 16px; letter-spacing: 0.02em; color: var(--text); }
+.dictTitle span { font-size: 12px; }
+.dictTools { display: grid; gap: 6px; margin-bottom: 12px; }
+.dictTools .segmented { margin-bottom: 0; }
+.dictMeta { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.dictMetaText { font-size: 12px; color: var(--text-tertiary); }
+.dictPager { display: flex; gap: 6px; }
+.dictMeter { margin: 2px 0 0; }
+.dictCard { padding: 16px 14px 14px; display: grid; gap: 12px; }
+.dictCard.isRight { border-color: var(--success); }
+.dictCard.isWrong { border-color: var(--danger); }
+.dictHint { font-size: 12.5px; margin: 0; line-height: 1.55; }
+.dictSentence {
+  font-family: var(--byy-serif);
+  font-size: clamp(20px, 5.4vw, 25px);
+  line-height: 2.05;
+  letter-spacing: 0.02em;
+  color: var(--text);
+  margin: 2px 0;
+  word-break: break-word;
+}
+.dictFixed { color: var(--text); }
+.dictBlank {
+  display: inline-block;
+  min-width: 1.25em;
+  margin: 0 1px;
+  text-align: center;
+  border-bottom: 2px solid var(--border);
+  color: var(--text-tertiary);
+  border-radius: 2px;
+  transition: color var(--byy-dur-fast) ease, border-color var(--byy-dur-fast) ease;
+}
+.dictBlank.ok { color: var(--success); border-bottom-color: var(--success); font-weight: 600; }
+.dictBlank.bad { color: var(--danger); border-bottom-color: var(--danger); font-weight: 700; }
+.dictBlank.reveal { color: var(--primary); border-bottom-color: var(--primary); font-weight: 600; }
+.dictAnswerRow { display: grid; grid-template-columns: 1fr auto; gap: 8px; align-items: center; }
+.dictInput { width: 100%; font-size: 17px; letter-spacing: 0.08em; }
+.dictAnswerRow .fillSubmit { width: auto; padding-left: 18px; padding-right: 18px; }
+.dictFeedback {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 14px;
+  font-weight: 600;
+  padding: 8px 12px;
+  border-radius: 12px;
+  animation: byyFadeUp 0.2s var(--byy-ease-standard);
+}
+.dictFeedback.right { color: var(--success); background: rgba(22, 163, 74, 0.12); }
+.dictFeedback.wrong { color: var(--danger); background: var(--danger-light); }
+.dictFeedback.revealed { color: var(--primary-dark); background: var(--primary-bg); font-weight: 500; }
+.dictActions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.dictActions .primary, .dictActions .navBtn { min-height: 44px; }
+.dictSummary { display: grid; gap: 10px; padding: 18px 16px; }
+.dictSummary h3 { font-family: var(--byy-serif); font-size: 19px; margin: 0; }
+.dictScore { font-size: 15px; margin: 0; color: var(--text-secondary); }
+.dictScore b { color: var(--primary-dark); font-size: 20px; font-variant-numeric: tabular-nums; }
+.dictWrongHead { font-size: 14px; margin: 4px 0 0; color: var(--text-secondary); }
+.dictWrongList { margin: 0; padding-left: 18px; display: grid; gap: 6px; font-family: var(--byy-serif); font-size: 15px; line-height: 1.8; color: var(--text); }
+.dictAllRight { color: var(--success); font-weight: 600; margin: 0; }
+.dictSummaryActions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 4px; }
+.dictSummaryActions .primary, .dictSummaryActions .navBtn { min-height: 44px; }
+
+/* ---------- 21. 专项训练入口（v1.23） ---------- */
+.specialRow { display: flex; align-items: flex-start; gap: 8px; margin-top: 10px; }
+.specialLabel {
+  flex: none;
+  font-family: var(--byy-serif);
+  font-size: 12.5px;
+  color: var(--text-secondary);
+  padding: 7px 0 0 2px;
+  letter-spacing: 0.06em;
+}
+.specialChips { display: flex; flex-wrap: wrap; gap: 6px; flex: 1; }
+.specialChip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 34px;
+  padding: 4px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--bg-card);
+  color: var(--text-secondary);
+  font-size: 13px;
+  transition: transform var(--byy-dur-fast) var(--byy-ease-standard), border-color var(--byy-dur-fast) ease, color var(--byy-dur-fast) ease, background-color var(--byy-dur-fast) ease;
+}
+.specialChip b { font-variant-numeric: tabular-nums; color: var(--primary-dark); font-size: 12.5px; }
+.specialChip:active { transform: scale(0.96); }
+.specialChip.empty { opacity: 0.45; }
+@media (hover: hover) {
+  .specialChip:hover { border-color: rgba(var(--byy-primary-rgb), 0.5); color: var(--primary-dark); }
+}
+
+/* ---------- 22. 句式自测（v1.23） ---------- */
+.pqPanel { display: grid; gap: 10px; }
+.pqCard { animation: byyFadeUp var(--byy-dur-base) var(--byy-ease-emphasized); }
+.pqSource { font-size: 12.5px; margin: -6px 0 0; }
+.pqOptions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.pqOpt {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 46px;
+  padding: 8px 12px;
+  border-radius: 14px;
+  border: 1.5px solid var(--border);
+  background: var(--bg-card);
+  color: var(--text);
+  font-size: 14.5px;
+  text-align: left;
+  transition: transform var(--byy-dur-fast) var(--byy-ease-standard), border-color var(--byy-dur-fast) ease, background-color var(--byy-dur-fast) ease;
+}
+.pqOpt:disabled { cursor: default; }
+.pqOpt:not(:disabled):active { transform: scale(0.97); }
+.pqOpt.right { border-color: var(--success); background: rgba(47, 125, 91, 0.1); color: var(--success); font-weight: 600; }
+.pqOpt.wrong { border-color: var(--danger); background: var(--danger-light); color: var(--danger); font-weight: 600; }
+.pqExplain {
+  display: grid;
+  gap: 4px;
+  padding: 10px 12px;
+  border-left: 3px solid var(--primary);
+  border-radius: 0 12px 12px 0;
+  background: var(--bg-soft);
+  font-size: 13.5px;
+  line-height: 1.7;
+  color: var(--text-secondary);
+  animation: byyFadeUp var(--byy-dur-base) var(--byy-ease-standard);
+}
+.pqExplain p { margin: 0; }
+.pqExplain b { color: var(--text); font-weight: 600; }
+.pqWrongList .pqWrongAns { margin-left: 8px; font-size: 12.5px; color: var(--text-tertiary); font-family: inherit; }
+@media (max-width: 340px) {
+  .pqOptions { grid-template-columns: 1fr; }
+}

@@ -15,7 +15,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   AUTO_NEXT_GAPS, KEYS, ROUND_SIZE, appTip, buildQuestion, buildRoundUnits,
   categoryCount, computeStreak, dailyTasks, dateKey, dueCountOf, filterByScope,
-  fuzzyModernEquivalent, glossesTooClose, masteryStats, nextDue, nextReviewLabel,
+  fuzzyModernEquivalent, glossesTooClose,   masteryStats, nextDue, nextReviewLabel, polyphoneOf,
   posGroups, saveJSON, senseMastery, senseUnitsOf, shortModern, shuffleArray,
   srsUpdate, unitsForFilter, useApp, wordsForFilter
 } from './core.js';
@@ -24,12 +24,51 @@ import {
 } from './ui.jsx';
 import { SOUND_PACKS, getSoundPack, playAnswerSound, playPreview, soundPackLabel } from './sound.js';
 import { buildMicroQuiz, microQuizKinds } from './microQuiz.js';
+import { SPECIAL_TYPES, buildSpecialStats } from './special.js';
 import { FlashPanel } from './pagesFlash.jsx';
 import { WordFullBrief } from './wordFull.jsx';
 
 const EMPTY_STATS = { total: 0, full: 0, wrongAdded: 0, bySense: {} };
 /** 断点续学：记住本轮队列 / 游标 / 阶段，刷新或退出软件再进来接着答。 */
 const LEARN_STATE_KEY = 'byy_learn_state';
+
+/** 专项训练入口：按知识类型一键成套组卷（该词全部例句入队），走独立温习流程。 */
+function SpecialTrainingRow(props) {
+  const app = props.app;
+  const stats = useMemo(function () {
+    return buildSpecialStats(app.index, polyphoneOf);
+  }, [app.index]);
+  const total = stats.reduce(function (n, s) { return n + s.units.length; }, 0);
+  if (!total) return null;
+  return (
+    <div className="specialRow" aria-label="专项训练入口">
+      <span className="specialLabel">专项训练</span>
+      <div className="specialChips">
+        {stats.map(function (s) {
+          const go = function () {
+            if (!s.units.length) {
+              appTip('「' + s.label + '」暂无收录词条，先去背几题吧', '专项训练', 1800);
+              return;
+            }
+            app.startReview(s.units);
+          };
+          return (
+            <button
+              key={s.value}
+              className={'specialChip' + (s.units.length ? '' : ' empty')}
+              onClick={go}
+              title={s.desc}
+              aria-label={s.label + '专项 · ' + s.words + ' 个词 ' + s.units.length + ' 题'}
+            >
+              {s.label} <b>{s.units.length}</b>
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
 
 /** 判定后微练习：同类句 / 古今异义 / 词类活用 / 通假识别 / 特殊句式，全部源自本库真实数据。 */
 function MicroQuiz(props) {
@@ -1070,9 +1109,14 @@ export function LearnPage(props) {
               <button className="navBtn byy-tap" onClick={scrollToQuestion}>继续加练</button>
             </React.Fragment>
           ) : (
-            <button className="primary byy-tap" onClick={scrollToQuestion}>
-              <Icon name="learn" size={16} /> 开始学习
-            </button>
+            <React.Fragment>
+              <button className="primary byy-tap" onClick={scrollToQuestion}>
+                <Icon name="learn" size={16} /> 开始学习
+              </button>
+              <button className="navBtn byy-tap" onClick={function () { app.setTab('source'); }}>
+                <Icon name="book" size={15} /> 名篇默写
+              </button>
+            </React.Fragment>
           )}
         </div>
       </section>
@@ -1124,6 +1168,7 @@ export function LearnPage(props) {
             value={learnMode}
             onChange={changeMode}
           />
+          {learnMode === 'quiz' ? <SpecialTrainingRow app={app} /> : null}
         </React.Fragment>
       ) : null}
 

@@ -16,10 +16,13 @@
 export const examplesExtra = {
   /* ===================== 虚词 ===================== */
   'er-s4': [
+    { text: '学而时习之，不亦说乎？', source: '《论语·学而》', author: '孔子及弟子', era: '先秦', context: '孔子讲求学与温习的方法。', scene: '「而」连接「学」与「时习」，前后动作相承。', translation: '学了知识然后按时温习它，不也是很愉快吗？', wordTranslation: '就、然后，表承接' }
   ],
   'er-s5': [
+    { text: '某所，而母立于兹。', source: '《项脊轩志》', author: '归有光', era: '明', context: '归有光回忆母亲生前的旧事。', scene: '「而」修饰「母」，表领属，即「你的」。', translation: '这个地方，你的母亲曾站在这里。', wordTranslation: '你的，第二人称代词' }
   ],
   'yi-s3': [
+    { text: '不赂者以赂者丧。', source: '《六国论》', author: '苏洵', era: '北宋', context: '苏洵论六国灭亡的原因。', scene: '「以」引出「丧」的原因，译因为。', translation: '不贿赂秦国的国家因为贿赂秦国的国家而灭亡。', wordTranslation: '因为、由于，介词' }
   ],
   'yu-s4': [
     { text: '于其身也，则耻师焉，惑矣。', source: '《师说》', author: '韩愈', era: '唐', context: '韩愈批评士大夫对孩子与对自己两种态度。', scene: '「于」引出对象「自身」，译「对于」。', translation: '对于他自己，却以从师为耻，真糊涂啊。', wordTranslation: '对于，引出对象' }
@@ -40,6 +43,7 @@ export const examplesExtra = {
     { text: '师道之不传也久矣！', source: '《师说》', author: '韩愈', era: '唐', context: '感叹从师风尚失传已久。', scene: '主语与谓语之间加「也」，表停顿并提起下文。', translation: '从师学习的风尚不流传已经很久了！', wordTranslation: '句中语气词，表提顿，不译' }
   ],
   'hu-s3': [
+    { text: '恢恢乎其于游刃必有余地矣！', source: '《庖丁解牛》', author: '庄周', era: '先秦', context: '庖丁解释刀刃用了十九年仍如新磨。', scene: '「恢恢乎」形容宽阔的样子，「乎」是形容词词尾。', translation: '宽绰得很，对于刀刃的运转必定很有余地了！', wordTranslation: '……的样子，形容词词尾' }
   ],
   'nai-s2': [
     { text: '问今是何世，乃不知有汉，无论魏晋。', source: '《桃花源记》', author: '陶渊明', era: '东晋', context: '桃花源中人不知外界朝代更替。', scene: '事实出乎意料，「乃」译「竟然」。', translation: '问现在是什么朝代，竟然不知道有过汉朝，更不必说魏朝和晋朝了。', wordTranslation: '竟然、却，表出乎意料' }
@@ -51,6 +55,7 @@ export const examplesExtra = {
     { text: '且壮士不死即已，死即举大名耳。', source: '《陈涉世家》', author: '司马迁', era: '西汉', context: '陈胜激励戍卒起义。', scene: '「且」在句首推进一层，译「况且」。', translation: '况且壮士不死则已，要死就要成就一番大名。', wordTranslation: '况且、而且，表递进' }
   ],
   'qie-s2': [
+    { text: '且欲与常马等不可得，安求其能千里也？', source: '《马说》', author: '韩愈', era: '唐', context: '韩愈论千里马被埋没。', scene: '「且」在句首让步，译尚且。', translation: '想要和普通的马一样尚且办不到，又怎么能要求它日行千里呢？', wordTranslation: '尚且、还，表让步' }
   ],
   'ruo-s2': [
     { text: '其翼若垂天之云。', source: '《逍遥游》', author: '庄周', era: '先秦', context: '写鲲鹏之大。', scene: '「若」连接本体与喻体，译「像」。', translation: '它的翅膀就像悬挂在天空的云。', wordTranslation: '像、好像，表比喻' }
@@ -65,13 +70,16 @@ export const examplesExtra = {
     { text: '因人之力而敝之，不仁。', source: '《烛之武退秦师》', author: '左丘明', era: '先秦', context: '晋文公论不可攻秦。', scene: '「因」带宾语「人之力」，作谓语动词。', translation: '依靠别人的力量却又损害他，这是不仁。', wordTranslation: '依靠、凭借，动词' }
   ],
   'yin-s3': [
+    { text: '相如因持璧却立。', source: '《廉颇蔺相如列传》', author: '司马迁', era: '西汉', context: '蔺相如见秦王无意偿城，持璧后退站定。', scene: '「因」承接上文判断，译于是。', translation: '蔺相如于是捧着璧后退几步站定。', wordTranslation: '于是、就，连词' }
   ],
   'yu2-s2': [
     { text: '吾与汝毕力平险，指通豫南，达于汉阴，可乎？', source: '《愚公移山》', author: '列御寇', era: '先秦', context: '愚公与家人商量移山。', scene: '「与」连接两个并列的人，作连词「和」。', translation: '我和你们尽全力铲平险峻的大山，一直通到豫州南部，到达汉水南岸，可以吗？', wordTranslation: '和、同，连词' }
   ],
   'yan-s3': [
+    { text: '割鸡焉用牛刀？', source: '《论语·阳货》', author: '孔子及弟子', era: '先秦', context: '孔子笑子游以礼乐大道治小邑。', scene: '「焉」置于动词前表反问，译哪里。', translation: '杀鸡哪里用得着宰牛的刀？', wordTranslation: '哪里、怎么，疑问代词' }
   ],
   'he-s2': [
+    { text: '至于誓天断发，泣下沾襟，何其衰也！', source: '《伶官传序》', author: '欧阳修', era: '北宋', context: '欧阳修写后唐庄宗由盛转衰。', scene: '「何其」连用，表感叹程度。', translation: '以至于对天发誓、割下头发，泪湿衣襟，又是多么衰败啊！', wordTranslation: '多么，副词' }
   ],
 
   /* ===================== 实词 ===================== */
@@ -82,6 +90,7 @@ export const examplesExtra = {
     { text: '爱其子，择师而教之。', source: '《师说》', author: '韩愈', era: '唐', context: '写人们疼爱子女的普遍心理。', scene: '「爱」带宾语「其子」，是疼爱、爱护。', translation: '（人们）疼爱自己的孩子，选择老师来教他。', wordTranslation: '疼爱、爱护' }
   ],
   'an-s1': [
+    { text: '然后得一夕安寝。', source: '《六国论》', author: '苏洵', era: '北宋', context: '苏洵论贿赂秦国只求片刻安宁。', scene: '「安」修饰「寝」，是安稳地。', translation: '这样以后才能得到一夜安稳的睡眠。', wordTranslation: '安稳、安适' }
   ],
   'an-s3': [
     { text: '安营扎寨。', source: '古代军语', author: '佚名', era: '明清', context: '军队驻扎的常用说法。', scene: '「安」带宾语「营」，是「安置、扎下」的动词用法。', translation: '安置营帐，扎下寨子。', wordTranslation: '安置、安放，动词' }
@@ -99,6 +108,7 @@ export const examplesExtra = {
     { text: '师道之不传也久矣，欲人之无惑也难矣！', source: '《师说》', author: '韩愈', era: '唐', context: '韩愈感叹师道失传。', scene: '此句「道」是名词「风尚」，注意与「说、讲」的动词用法区分。', translation: '从师学习的风尚不流传已经很久了，想要人们没有疑惑就很难了！', wordTranslation: '风尚、传统（此处为名词，非「说」）' }
   ],
   'dao-s3': [
+    { text: '道海安、如皋，凡三百里。', source: '《指南录后序》', author: '文天祥', era: '南宋', context: '文天祥记南归途中的行程。', scene: '「道」后带地名宾语，作动词，是取道。', translation: '取道海安、如皋，一共三百里。', wordTranslation: '取道、经过，动词' }
   ],
   'de-s1': [
     { text: '所得表众亦极七八万耳。', source: '《赤壁之战》', author: '司马光', era: '北宋', context: '估计曹操所得刘表降兵数量。', scene: '「得」后接「表众」，是获得、得到。', translation: '所得到的刘表的兵众也最多不过七八万罢了。', wordTranslation: '得到、获得' }
@@ -106,10 +116,12 @@ export const examplesExtra = {
   'de-s3': [
   ],
   'gu-s1': [
+    { text: '故遣将守关者，备他盗之出入与非常也。', source: '《鸿门宴》', author: '司马迁', era: '西汉', context: '刘邦向项羽解释派兵守关的原因。', scene: '「故」在句首引出结论，译所以。', translation: '所以派遣将领把守函谷关，是为了防备其他盗贼进出和意外的变故。', wordTranslation: '所以，连词' }
   ],
   'gu-s2': [
   ],
   'ju-s1': [
+    { text: '举酒属客，诵明月之诗。', source: '《赤壁赋》', author: '苏轼', era: '北宋', context: '苏轼与客泛舟赤壁，饮酒赋诗。', scene: '「举」带宾语「酒」，是端起、举起。', translation: '举起酒杯劝客人饮酒，吟诵《明月》的诗句。', wordTranslation: '举起、端起，动词' }
   ],
   'ju-s2': [
     { text: '傅说举于版筑之间。', source: '《生于忧患，死于安乐》', author: '孟子', era: '先秦', context: '孟子列举贤人起于微贱。', scene: '「举」是被动用法，「被举用、被选拔」。', translation: '傅说从筑墙的劳作之中被举用。', wordTranslation: '被举用、被选拔' }
@@ -343,6 +355,7 @@ export const examplesExtra = {
     { text: '丈夫亦爱怜其少子乎？', source: '《触龙说赵太后》', author: '刘向', era: '西汉', context: '触龙与赵太后论爱子。', scene: '「怜」与「爱」连用，是疼爱。', translation: '男人也疼爱他的小儿子吗？', wordTranslation: '疼爱、爱惜，动词' }
   ],
   'mi-s1': [
+    { text: '仰之弥高，钻之弥坚。', source: '《论语·子罕》', author: '孔子及弟子', era: '先秦', context: '颜渊赞叹孔子的学问与德行。', scene: '「弥」修饰形容词，表程度加深。', translation: '（老师的学问）越抬头看越觉得高，越钻研越觉得深。', wordTranslation: '更加、越发，副词' }
   ],
   'mi-s2': [
     { text: '夜雪初霁，荠麦弥望。', source: '《扬州慢》', author: '姜夔', era: '南宋', context: '写扬州战后荒凉。', scene: '「弥」修饰「望」，是满眼、遍。', translation: '夜雪初晴，满眼都是荠菜和野麦。', wordTranslation: '满、遍，动词' }
@@ -354,6 +367,7 @@ export const examplesExtra = {
     { text: '莫愁前路无知己，天下谁人不识君。', source: '《别董大》', author: '高适', era: '唐', context: '送别友人。', scene: '「莫」表禁止，译「不要」。', translation: '不要担心前路没有知己，天下有谁不认识你呢。', wordTranslation: '不要，副词' }
   ],
   'nei-s1': [
+    { text: '外结好孙权，内修政理。', source: '《隆中对》', author: '陈寿', era: '西晋', context: '诸葛亮为刘备谋划立国方略。', scene: '「内」与「外」对举，指对内。', translation: '对外与孙权结好，对内修明政治。', wordTranslation: '对内、内部' }
   ],
   'nei-s2': [
     { text: '距关，毋内诸侯。', source: '《鸿门宴》', author: '司马迁', era: '西汉', context: '沛公入关后有人献计。', scene: '「内」通「纳」，读 nà，是接纳。', translation: '把守住函谷关，不要放诸侯进来。', wordTranslation: '通「纳」，接纳、放进来' }
@@ -620,6 +634,7 @@ export const examplesExtra = {
     { text: '臣知欺大王之罪当诛。', source: '《廉颇蔺相如列传》', author: '司马迁', era: '西汉', context: '蔺相如请就汤镬。', scene: '「当」表按律判处，译「判处、应当」。', translation: '我知道欺骗大王的罪应当处死。', wordTranslation: '判处、该当，动词' }
   ],
   'jiu-s3': [
+    { text: '举孝廉不行，连辟公府不就。', source: '《张衡传》', author: '范晔', era: '南朝宋', context: '写张衡不慕荣利，屡受征辟而不应。', scene: '「就」后省略官职，是赴任、就职。', translation: '（张衡）被推举为孝廉没有去，屡次被公府征召也不去就任。', wordTranslation: '就任、赴任，动词' }
   ],
   'lei-s1': [
   ],
@@ -652,6 +667,47 @@ export const examplesExtra = {
   ],
   'zu-s2': [
     { text: '山东豪俊遂并起而亡秦族矣。', source: '《过秦论》', author: '贾谊', era: '西汉', context: '写秦朝覆亡。', scene: '「族」指家族、宗族。', translation: '崤山以东的豪杰于是一齐起事，灭亡了秦的宗族。', wordTranslation: '家族、宗族，名词' }
-  ]
-
+  ],
+  'yi-s4': [
+    { text: '老臣以媪为长安君计短也。', source: '《触龙说赵太后》', author: '刘向', era: '西汉', context: '触龙劝赵太后送长安君到齐国做人质。', scene: '「以……为……」结构中「以」是认为。', translation: '老臣认为您为长安君打算得太短浅了。', wordTranslation: '认为，动词' }
+  ],
+  'chu-s3': [
+    { text: '予除右丞相兼枢密使。', source: '《指南录后序》', author: '文天祥', era: '南宋', context: '文天祥自述出使元营前的官职。', scene: '「除」后接官职名，是授官、任命。', translation: '我被任命为右丞相兼枢密使。', wordTranslation: '授官、任命，动词' }
+  ],
+  'fu-s3': [
+    { text: '师道之不复，可知矣。', source: '《师说》', author: '韩愈', era: '唐', context: '韩愈感叹从师求学之风不再。', scene: '「复」用于否定句，是恢复。', translation: '从师求学的风尚不能恢复，可想而知了。', wordTranslation: '恢复，动词' }
+  ],
+  'huo-s2': [
+    { text: '云霞明灭或可睹。', source: '《梦游天姥吟留别》', author: '李白', era: '唐', context: '李白写天姥山楼阁在云霞中时隐时现。', scene: '「或」修饰「可睹」，是或许。', translation: '云霞忽明忽暗，或许能够看见。', wordTranslation: '或许、也许，副词' }
+  ],
+  'jian2-s2': [
+    { text: '臣诚恐见欺于王而负赵。', source: '《廉颇蔺相如列传》', author: '司马迁', era: '西汉', context: '蔺相如决意完璧归赵前的顾虑。', scene: '「见……于……」表被动，「见」即被。', translation: '我实在害怕被大王欺骗而辜负了赵国。', wordTranslation: '被，表被动' }
+  ],
+  'sheng-s1': [
+    { text: '臣不胜犬马怖惧之情。', source: '《陈情表》', author: '李密', era: '西晋', context: '李密上表陈情，自比犬马。', scene: '「胜」读 shēng，是承受、禁得起。', translation: '我承受不了像犬马那样恐惧的心情。', wordTranslation: '承受、禁得起，读 shēng' }
+  ],
+  'wang2-s2': [
+    { text: '人皆有兄弟，我独亡。', source: '《论语·颜渊》', author: '孔子及弟子', era: '先秦', context: '司马牛忧无兄弟，子夏以四海之内皆兄弟相慰。', scene: '「亡」通「无」，读 wú。', translation: '别人都有兄弟，唯独我没有。', wordTranslation: '通「无」，没有（wú）' }
+  ],
+  'xi-s1': [
+    { text: '男女衣着，悉如外人。', source: '《桃花源记》', author: '陶渊明', era: '东晋', context: '渔人进入桃花源所见。', scene: '「悉」总括「男女衣着」，译全都。', translation: '男女的穿戴，全都像桃花源以外的人。', wordTranslation: '全都、全部，副词' }
+  ],
+  'xu2-s1': [
+    { text: '秦王度之，终不可强夺，遂许斋五日。', source: '《廉颇蔺相如列传》', author: '司马迁', era: '西汉', context: '秦王权衡后答应斋戒五天。', scene: '「许」后接「斋五日」，是答应。', translation: '秦王估量这件事，终究不能强行夺取，于是答应斋戒五天。', wordTranslation: '答应、允许，动词' }
+  ],
+  'xu2-s2': [
+    { text: '高可二黍许。', source: '《核舟记》', author: '魏学洢', era: '明', context: '写核舟的高度。', scene: '「许」放在数量词后，表约数。', translation: '大约有两个黄米粒那么高。', wordTranslation: '上下、左右，表约数' }
+  ],
+  'yi5-s2': [
+    { text: '秦王以十五城请易寡人之璧。', source: '《廉颇蔺相如列传》', author: '司马迁', era: '西汉', context: '秦王提出以城换璧。', scene: '「易」带宾语「璧」，是交换。', translation: '秦王想用十五座城交换我的和氏璧。', wordTranslation: '交换、换取，动词' }
+  ],
+  'zhi3-s2': [
+    { text: '此人可就见，不可屈致也。', source: '《隆中对》', author: '陈寿', era: '西晋', context: '徐庶向刘备推荐诸葛亮。', scene: '「致」是招致、引来，与「就见」相对。', translation: '这个人只能去拜访，不能委屈他，召他上门来。', wordTranslation: '招致、引来，动词' }
+  ],
+  'ye2-s2': [
+    { text: '良业为取履。', source: '《史记·留侯世家》', author: '司马迁', era: '西汉', context: '圯上老人试探张良，张良为其拾鞋。', scene: '「业」修饰「为取履」，是已经。', translation: '张良已经替老人把鞋捡上来了。', wordTranslation: '已经，副词' }
+  ],
+  'zai-s1': [
+    { text: '田忌一不胜而再胜。', source: '《史记·孙子吴起列传》', author: '司马迁', era: '西汉', context: '田忌与齐王赛马，三局两胜赢得千金。', scene: '「再」与「一」对举，是两次。', translation: '田忌一次失败而两次获胜。', wordTranslation: '两次，数词' }
+  ],
 };

@@ -14,6 +14,8 @@ import {
 import {
   AnswerBox, ChipRow, EmptyState, ExampleCard, Icon, KnowledgeTags, PageTip, Segmented, Tag, WordCard
 } from './ui.jsx';
+import { DictationView } from './pagesDictation.jsx';
+import { loadDictationRecords } from './dictation.js';
 
 const RECENT_KEY = 'byy_recent_words';
 const WRONG_FILTER_KEY = 'byy_wrong_filter';
@@ -859,11 +861,20 @@ export function TextPage() {
   const [stage, setStage] = useState('高中');  // 高中 | 初中 | all
   const [picked, setPicked] = useState(null);  // 当前点开的字
   const [showComp, setShowComp] = useState(false); // 是否显示成分标注
+  const [dictating, setDictating] = useState(false); // 是否进入「默写本篇」全屏默写
+  const [dictRecords, setDictRecords] = useState(loadDictationRecords);
   const charToWords = app.index.charToWords || {};
 
-  // 返回键逐级返回：课文详情里先点开的字优先关闭；课文详情本身由应用层
-  // 在 sourceFocus 被清空时统一收起（见下方 effect）。
+  // 返回键逐级返回：默写页 → 课文详情里点开的字 → 课文详情（由应用层收起）。
   useEffect(function () {
+    if (dictating) {
+      app.setBackHandler(function () {
+        setDictating(false);
+        setDictRecords(loadDictationRecords());
+        return true;
+      });
+      return function () { app.setBackHandler(null); };
+    }
     if (picked) {
       app.setBackHandler(function () { setPicked(null); return true; });
       return function () { app.setBackHandler(null); };
@@ -871,13 +882,14 @@ export function TextPage() {
     app.setBackHandler(null);
     return undefined;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [picked]);
+  }, [picked, dictating]);
 
   // 应用层返回键清掉了 sourceFocus（课文详情被关闭），同步收起本地 openId。
   useEffect(function () {
     if (!app.nav.sourceFocus && openId) {
       setOpenId(null);
       setPicked(null);
+      setDictating(false);
     }
   }, [app.nav.sourceFocus, openId]);
 
@@ -912,7 +924,21 @@ export function TextPage() {
   function backToList() {
     setOpenId(null);
     setPicked(null);
+    setDictating(false);
     app.setNav({ sourceFocus: null });
+  }
+
+  /* ---------- 默写本篇（全屏默写页）：必须在所有 hooks 之后、列表/详情分支之前 ---------- */
+  if (current && dictating) {
+    return (
+      <DictationView
+        text={current.text}
+        onExit={function () {
+          setDictating(false);
+          setDictRecords(loadDictationRecords());
+        }}
+      />
+    );
   }
 
   /* ---------- 篇目列表 ---------- */
@@ -948,6 +974,9 @@ export function TextPage() {
                 <div className="textCardTags">
                   <span className="catTag shi">实词 {item.shiCount}</span>
                   <span className="catTag xu">虚词 {item.xuCount}</span>
+                  {dictRecords[t.id] ? (
+                    <span className="catTag dictTag">默写 {Math.round(dictRecords[t.id].ok / Math.max(1, dictRecords[t.id].total) * 100)}%</span>
+                  ) : null}
                 </div>
                 <small className="textCardNote">{t.note}</small>
               </button>
@@ -986,7 +1015,15 @@ export function TextPage() {
             const ids = new Set(xuHits.map(function (w) { return w.id; }));
             app.startReview(app.index.allUnits.filter(function (u) { return ids.has(u.wordId); }));
           }}>背诵本篇虚词</button>
+          <button className="navBtn dictEntryBtn" onClick={function () { setPicked(null); setDictating(true); }}><Icon name="book" size={14} /> 默写本篇</button>
         </div>
+        {dictRecords[t.id] ? (
+          <p className="dictRecordLine muted">
+            上次默写：{dictRecords[t.id].total} 句中一次默对 {dictRecords[t.id].ok} 句（{Math.round(dictRecords[t.id].ok / Math.max(1, dictRecords[t.id].total) * 100)}% · {dateKey(dictRecords[t.id].ts)}）
+          </p>
+        ) : (
+          <p className="dictRecordLine muted">默写按「挖空考点字 / 留半句 / 整句默写」三种难度逐句检测，错句可重练。</p>
+        )}
       </div>
 
       <div className="textToolbar">

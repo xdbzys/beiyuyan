@@ -93,7 +93,7 @@ async function main() {
   await cdp.eval(clickTab('/错词/')); await sleep(300);
   const wrongText = await cdp.eval(`document.body.innerText`);
   assert(!/全部错题(专项)?复习/.test(wrongText), '错词页已删除「全部错题复习」功能');
-  assert(/去背诵页成套温习错题/.test(wrongText), '错词页提供「去背诵页成套温习错题」入口');
+  assert(/去背诵页成套温习错题|错词重测/.test(wrongText), '错词页提供成套温习入口（错词重测）');
 
   // 3) 详细考点用法选项：UI 开 answerDetail、关 autoNext，答一题停留 DONE
   await cdp.eval(clickTab('/背/')); await sleep(150);

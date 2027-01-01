@@ -1,1 +1,1 @@
-window.__UPDATE_BASE__ = "https://xdbzys.github.io/beiyuyan/";
+window.__UPDATE_BASE__ = "https://xdbzys.github.io/beiyuyan";

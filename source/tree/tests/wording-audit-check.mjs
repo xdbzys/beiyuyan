@@ -112,11 +112,19 @@ async function main() {
     if (label === '我的') assert(/温习/.test(txt), '「我的」页含「温习」入口');
   }
   await cdp.eval(clickText('/^背诵$/')); await sleep(250);
-  await cdp.eval(clickText('/闪卡/')); await sleep(300);
-  const flashTxt = await cdp.eval(readBody);
+  await cdp.eval(clickText('/闪卡/'));
+  // 闪卡面板渲染需要时间（套件连续跑多个用例时机器负载高，固定 300ms 会偶发不足），
+  // 改为轮询等待目标文案出现，断言本身不变。
+  let flashTxt = '';
+  for (let i = 0; i < 25; i += 1) {
+    await sleep(200);
+    flashTxt = await cdp.eval(readBody);
+    if (/义译 \+ 例句/.test(flashTxt) && /看这句义译/.test(flashTxt)) break;
+  }
   assert(OLD_TERMS.every((t) => !flashTxt.includes(t)), '闪卡页可见文本无旧术语',
     OLD_TERMS.filter((t) => flashTxt.includes(t)).join('/'));
-  assert(/义译 \+ 例句/.test(flashTxt) && /看这句义译/.test(flashTxt), '闪卡显示「义译 + 例句」与「看这句义译」');
+  assert(/义译 \+ 例句/.test(flashTxt) && /看这句义译/.test(flashTxt), '闪卡显示「义译 + 例句」与「看这句义译」',
+    JSON.stringify(flashTxt.slice(0, 260)));
 
   assert(cdp.exceptions().length === 0, '全程无 JS 异常', 'exceptions=' + cdp.exceptions().length);
   cdp.ws.close();

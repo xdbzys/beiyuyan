@@ -50,7 +50,7 @@
     },
     {
       "path": "android/update-base.conf",
-      "size": 215,
+      "size": 214,
       "text": true,
       "lines": 3
     },
@@ -110,7 +110,7 @@
     },
     {
       "path": "scripts/gen-manifests.mjs",
-      "size": 28331,
+      "size": 28372,
       "text": true,
       "lines": 593
     },
@@ -146,9 +146,15 @@
     },
     {
       "path": "src/core.js",
-      "size": 77032,
+      "size": 77371,
       "text": true,
-      "lines": 1813
+      "lines": 1817
+    },
+    {
+      "path": "src/dictation.js",
+      "size": 10495,
+      "text": true,
+      "lines": 248
     },
     {
       "path": "src/main.jsx",
@@ -169,10 +175,16 @@
       "lines": 57
     },
     {
-      "path": "src/pagesExtra.jsx",
-      "size": 36026,
+      "path": "src/pagesDictation.jsx",
+      "size": 14620,
       "text": true,
-      "lines": 681
+      "lines": 387
+    },
+    {
+      "path": "src/pagesExtra.jsx",
+      "size": 43235,
+      "text": true,
+      "lines": 831
     },
     {
       "path": "src/pagesFlash.jsx",
@@ -182,15 +194,21 @@
     },
     {
       "path": "src/pagesLearn.jsx",
-      "size": 68602,
+      "size": 70312,
       "text": true,
-      "lines": 1436
+      "lines": 1481
     },
     {
       "path": "src/pagesLibrary.jsx",
-      "size": 50112,
+      "size": 51856,
       "text": true,
-      "lines": 1072
+      "lines": 1109
+    },
+    {
+      "path": "src/patternQuiz.js",
+      "size": 3709,
+      "text": true,
+      "lines": 94
     },
     {
       "path": "src/sound.js",
@@ -199,10 +217,16 @@
       "lines": 203
     },
     {
-      "path": "src/styles.css",
-      "size": 119806,
+      "path": "src/special.js",
+      "size": 3670,
       "text": true,
-      "lines": 2100
+      "lines": 85
+    },
+    {
+      "path": "src/styles.css",
+      "size": 126295,
+      "text": true,
+      "lines": 2243
     },
     {
       "path": "src/ui.jsx",
@@ -212,9 +236,9 @@
     },
     {
       "path": "src/update.js",
-      "size": 53553,
+      "size": 54513,
       "text": true,
-      "lines": 1109
+      "lines": 1120
     },
     {
       "path": "src/wordFull.jsx",
@@ -251,6 +275,30 @@
       "size": 25531,
       "text": true,
       "lines": 466
+    },
+    {
+      "path": "tests/dictation-browser-check.mjs",
+      "size": 9414,
+      "text": true,
+      "lines": 147
+    },
+    {
+      "path": "tests/dictation-check.mjs",
+      "size": 8073,
+      "text": true,
+      "lines": 171
+    },
+    {
+      "path": "tests/feature-v123-browser-check.mjs",
+      "size": 7841,
+      "text": true,
+      "lines": 128
+    },
+    {
+      "path": "tests/feature-v123-check.mjs",
+      "size": 6690,
+      "text": true,
+      "lines": 145
     },
     {
       "path": "tests/flash-eg-browser-check.mjs",
@@ -458,25 +506,25 @@
     },
     {
       "path": "tests/verify-v117-changes.mjs",
-      "size": 13792,
+      "size": 13799,
       "text": true,
       "lines": 181
     },
     {
       "path": "tests/wording-audit-check.mjs",
-      "size": 8038,
+      "size": 8416,
       "text": true,
-      "lines": 129
+      "lines": 137
     },
     {
       "path": "android/assets/index.html",
-      "size": 1104067,
+      "size": 1141300,
       "text": true,
       "lines": 109
     },
     {
       "path": "android/assets/update-config.js",
-      "size": 63,
+      "size": 62,
       "text": true,
       "lines": 1
     },
@@ -500,9 +548,9 @@
     },
     {
       "path": "src/data/examplesExtra.js",
-      "size": 71851,
+      "size": 82086,
       "text": true,
-      "lines": 657
+      "lines": 713
     },
     {
       "path": "src/data/polyphone.js",

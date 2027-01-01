@@ -1607,7 +1607,9 @@ export function knowledgeTypesOf(word, sense, index) {
   const out = [];
   if (word && word.ancientModern && word.ancientModern.has && (word.ancientModern.items || []).length) out.push('古今异义');
   if (word && word.flexUsage && word.flexUsage.has && (word.flexUsage.items || []).length) out.push('词类活用');
-  if (word && Array.isArray(word.tongjia) && word.tongjia.length) out.push('通假字');
+  // 通假字：优先取词条显式 tongjia；没有时看义项释义里的「通「X」」标注（全库 13 个通假义项都用这种写法）
+  if ((word && Array.isArray(word.tongjia) && word.tongjia.length)
+    || /通「[^」]+」/.test(String((sense && sense.gloss) || ''))) out.push('通假字');
   if (word && Array.isArray(word.relatedPatterns) && word.relatedPatterns.length) out.push('特殊句式');
   if (word && polyphoneOf(word.char)) out.push('多音字');
   if (word && relatedOf(word, index).confuse.length) out.push('易混辨析');
@@ -1621,7 +1623,9 @@ export function missingKnowledgeTypes(word, sense) {
   const declared = asTagList(sense && sense.knowledgeType).concat(asTagList(word && word.knowledgeType));
   const missing = [];
   if (!asTagList(word && word.sourceTags).length) missing.push('教材/篇目标签');
-  if (!declared.length && !(word && word.tongjia && word.tongjia.length)) missing.push('通假字标注');
+  const hasTongjia = (word && Array.isArray(word.tongjia) && word.tongjia.length)
+    || /通「[^」]+」/.test(String((sense && sense.gloss) || ''));
+  if (!declared.length && !hasTongjia) missing.push('通假字标注');
   return missing;
 }
 

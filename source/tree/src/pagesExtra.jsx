@@ -14,6 +14,8 @@ import {
   ChipRow, EmptyState, ErrorState, ExampleCard, Icon, PageTip, ProgressBar, Segmented, SettingsRow, WordCard
 } from './ui.jsx';
 import { ERROR_TEXT, TIP_COPY } from './constants/tips.js';
+import { loadDictationRecords } from './dictation.js';
+import { PATTERN_QUIZ_SIZE, buildPatternQuizPool, gradePatternAnswer, pickPatternQuestions } from './patternQuiz.js';
 import {
   APP_VERSION, APP_VERSION_CODE, PACKAGE_NAME, PRIVACY_URL,
   RELEASE_NOTES, SITE_URL, WEB_APP_URL, openExternal
@@ -38,12 +40,141 @@ function groupStructures(list, expanded) {
   return groups.map(function (g) { return { name: g.name, total: g.total, list: g.list.slice(0, 2) }; });
 }
 
+/**
+ * 句式自测：「看例句选句式」四选一，答后展示翻译与句式分析，末尾给小结。
+ * 例句与选项全部来自 syntaxPatterns 真实数据；组题逻辑在 patternQuiz.js（纯函数，带单测）。
+ */
+function PatternQuizPanel(props) {
+  const patterns = props.patterns;
+  const pool = useMemo(function () { return buildPatternQuizPool(patterns); }, [patterns]);
+
+  const [roundKey, setRoundKey] = useState(0);
+  const questions = useMemo(function () {
+    return pickPatternQuestions(pool, patterns, PATTERN_QUIZ_SIZE);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pool, patterns, roundKey]);
+  const [idx, setIdx] = useState(0);
+  const [picked, setPicked] = useState(null); // null=未答，字符串=已选
+  const [results, setResults] = useState([]);
+
+  const q = questions[idx] || null;
+  const done = idx >= questions.length;
+  const okCount = results.filter(function (r) { return r.ok; }).length;
+  const pct = results.length ? Math.round((okCount / results.length) * 100) : 0;
+
+  function choose(name) {
+    if (picked !== null || !q) return;
+    const ok = gradePatternAnswer(q, name);
+    setPicked(name);
+    setResults(function (rs) { return rs.concat([{ key: q.key, text: q.text, ok: ok, picked: name, answer: q.answer }]); });
+  }
+
+  function nextQ() {
+    setPicked(null);
+    setIdx(function (i) { return i + 1; });
+  }
+
+  function restart() {
+    setResults([]);
+    setIdx(0);
+    setPicked(null);
+    setRoundKey(function (k) { return k + 1; }); // 换一轮新题
+  }
+
+  if (!pool.length) {
+    return <p className="muted">暂无可用于自测的句式例句。</p>;
+  }
+
+  /* 小结 */
+  if (done) {
+    return (
+      <div className="pqPanel card" aria-label="句式自测小结">
+        <h3>本轮句式自测完成</h3>
+        <p className="dictScore"><b>{okCount}</b> / {results.length} 题辨对 · 正确率 <b>{pct}%</b></p>
+        <div className="todayTaskMeter dictMeter" role="progressbar" aria-label="句式自测正确率"
+          aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct}><i style={{ width: pct + '%' }} /></div>
+        {results.some(function (r) { return !r.ok; }) ? (
+          <React.Fragment>
+            <h4 className="dictWrongHead">辨错的句子（{results.filter(function (r) { return !r.ok; }).length}）</h4>
+            <ul className="dictWrongList pqWrongList">
+              {results.filter(function (r) { return !r.ok; }).map(function (r) {
+                return <li key={r.key}>{r.text}<span className="pqWrongAns">→ {r.answer}</span></li>;
+              })}
+            </ul>
+          </React.Fragment>
+        ) : (
+          <p className="dictAllRight">全部辨对，句式感觉在线！</p>
+        )}
+        <div className="dictSummaryActions">
+          <button className="primary byy-tap" onClick={restart}><Icon name="refresh" size={15} /> 再来一轮（换一批句）</button>
+          <button className="navBtn byy-tap" onClick={function () { props.onExit(); }}>返回浏览</button>
+        </div>
+      </div>
+    );
+  }
+
+  /* 答题中 */
+  return (
+    <div className="pqPanel" aria-label="句式自测">
+      <div className="dictMeta">
+        <span className="dictMetaText">第 {idx + 1} / {questions.length} 题 · 已辨对 {okCount} 题</span>
+        <button className="smallBtn" onClick={function () { props.onExit(); }}>退出自测</button>
+      </div>
+      <div className="todayTaskMeter dictMeter" role="progressbar" aria-label="句式自测进度"
+        aria-valuemin={0} aria-valuemax={questions.length} aria-valuenow={idx}><i style={{ width: Math.round((idx / questions.length) * 100) + '%' }} /></div>
+      {q ? (
+        <div className="dictCard card pqCard" key={q.key}>
+          <p className="dictHint muted">读例句，判断它属于哪一类句式：</p>
+          <p className="dictSentence">{q.text}</p>
+          <p className="pqSource muted">{q.source}</p>
+          <div className="pqOptions" role="group" aria-label="句式选项">
+            {q.options.map(function (name) {
+              let cls = 'pqOpt';
+              if (picked !== null) {
+                if (name === q.answer) cls += ' right';
+                else if (name === picked) cls += ' wrong';
+              }
+              return (
+                <button key={name} className={cls} disabled={picked !== null} onClick={function () { choose(name); }}>
+                  <span className="optKey">{q.options.indexOf(name) + 1}</span> {name}
+                </button>
+              );
+            })}
+          </div>
+          {picked !== null ? (
+            <div className={'dictFeedback ' + (gradePatternAnswer(q, picked) ? 'right' : 'wrong')} role="status">
+              {gradePatternAnswer(q, picked)
+                ? <React.Fragment><Icon name="checkCircle" size={16} /> 辨对了：{q.patternName}</React.Fragment>
+                : <React.Fragment><Icon name="close" size={16} /> 正确答案：{q.answer}</React.Fragment>}
+            </div>
+          ) : null}
+          {picked !== null ? (
+            <div className="pqExplain">
+              <p><b>译：</b>{q.translation}</p>
+              {q.analysis ? <p><b>析：</b>{q.analysis}</p> : null}
+              {picked !== q.answer && (q.rules || []).length ? (
+                <p><b>判别：</b>{q.rules[0]}（更多规则可在「浏览」里查看「{q.answer}」）</p>
+              ) : null}
+            </div>
+          ) : null}
+          <div className="dictActions">
+            {picked !== null ? (
+              <button className="primary nextBtn byy-tap" onClick={nextQ}>{idx + 1 < questions.length ? '下一题' : '完成本轮'}</button>
+            ) : null}
+          </div>
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
 export function PatternPage() {
   const app = useApp();
   const [category, setCategory] = useState('全部');
   const [sub, setSub] = useState(null);
   const [localFocus, setLocalFocus] = useState(null);
   const [openStructures, setOpenStructures] = useState(false);
+  const [mode, setMode] = useState('browse'); // browse=知识浏览 | quiz=句式自测
   const focusId = localFocus || app.nav.patternFocusId || null;
 
   const categories = useMemo(function () {
@@ -76,6 +207,16 @@ export function PatternPage() {
       </div>
       <p className="muted">覆盖高考全部句式考点：判断句、被动句、省略句、四类倒装、疑问与反问句，以及 34 个固定结构的定式译法。每类给出标志词、判别规则、带出处与翻译的例句和考场提示，并与词条详情双向跳转。</p>
 
+      <Segmented
+        options={[{ value: 'browse', label: '句式浏览' }, { value: 'quiz', label: '句式自测' }]}
+        value={mode}
+        onChange={setMode}
+      />
+
+      {mode === 'quiz' ? (
+        <PatternQuizPanel patterns={syntaxPatterns} onExit={function () { setMode('browse'); }} />
+      ) : (
+        <React.Fragment>
       <ChipRow items={categories.map(function (c) { return { value: c, label: c }; })} value={category} onChange={function (v) { setCategory(v); setSub(null); setLocalFocus(null); app.setNav({ patternFocusId: null }); }} />
 
       {category === '倒装句' && !focusId ? (
@@ -185,6 +326,8 @@ export function PatternPage() {
           </article>
         );
       }) : <EmptyState kind="pattern" title="该分类下暂无句式" onAction={function () { setCategory('全部'); }} />}
+        </React.Fragment>
+      )}
     </section>
   );
 }
@@ -227,6 +370,12 @@ export function MePage() {
   const studiedDates = new Set((Array.isArray(app.studyLog) ? app.studyLog : []).map(function (e) { return e.date; }));
   const fr7 = forgettingRate(app.studyLog, 7, Date.now());
   const fr30 = forgettingRate(app.studyLog, 30, Date.now());
+  // 课文默写记录（按篇目最近一次成绩，存 localStorage）——只读展示，不参与掌握度统计
+  const dictRecords = loadDictationRecords();
+  const dictIds = Object.keys(dictRecords);
+  const dictOk = dictIds.reduce(function (n, id) { return n + Number(dictRecords[id].ok || 0); }, 0);
+  const dictTotal = dictIds.reduce(function (n, id) { return n + Number(dictRecords[id].total || 0); }, 0);
+  const dictRate = dictTotal > 0 ? Math.round(dictOk / dictTotal * 100) : 0;
   const report = useMemo(function () {
     return weeklyReport({
       index: app.index, words: app.words, progress: app.progress,
@@ -411,6 +560,7 @@ export function MePage() {
         <p className="muted">本库共 {app.words.length} 个文言词（高考必考实词 {shiStat.staple} + 必考虚词 {xuStat.staple}，另收 {shiStat.extra + xuStat.extra} 个高频补充），{totalSenses} 个义译、{app.index.allUnits.length} 条例句、{syntaxPatterns.length} 类特殊句式。掌握按「词」统计：一个词的全部义译都掌握才算这个词掌握。</p>
         <p className="muted">自动掌握：某个义译的全部例句都答对过（答错会撤掉该句标记）；也可以在任何词条或答题解析里手动标记。</p>
         <p className="muted">已标注 {words.filter(function (w) { return polyphoneOf(w.char); }).length} 个高考多音字（一音一义）、{words.filter(function (w) { return w.ancientModern && w.ancientModern.has; }).length} 个古今异义字、{words.filter(function (w) { return w.flexUsage && w.flexUsage.has; }).length} 个词类活用字。</p>
+        <p className="muted">课文默写：{dictIds.length ? '已默写 ' + dictIds.length + ' 篇，各篇最近一次合计 ' + dictOk + ' / ' + dictTotal + ' 句一次默对（' + dictRate + '%）。' : '尚未默写过课文，可在「课文」页任选篇目点「默写本篇」开始。'}</p>
         <div className="meStatGrid">
           <div><b>{catStats.实词.done + catStats.虚词.done}</b><span>已掌握词</span></div>
           <div><b>{report.masteredSenses}</b><span>已掌握义项</span></div>
