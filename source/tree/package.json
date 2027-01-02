@@ -1,6 +1,6 @@
 {
   "name": "wenyan-recite",
-  "version": "1.23.2",
+  "version": "1.24.0",
   "private": true,
   "type": "module",
   "description": "背文雁 —— 高中文言文实词虚词语境背诵软件（纯前端单文件）",
