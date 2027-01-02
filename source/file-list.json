@@ -110,9 +110,9 @@
     },
     {
       "path": "scripts/gen-manifests.mjs",
-      "size": 29827,
+      "size": 29471,
       "text": true,
-      "lines": 605
+      "lines": 604
     },
     {
       "path": "scripts/pack-source.py",
@@ -146,9 +146,9 @@
     },
     {
       "path": "src/core.js",
-      "size": 78002,
+      "size": 83571,
       "text": true,
-      "lines": 1831
+      "lines": 1936
     },
     {
       "path": "src/dictation.js",
@@ -176,15 +176,15 @@
     },
     {
       "path": "src/pagesDictation.jsx",
-      "size": 14684,
+      "size": 16903,
       "text": true,
-      "lines": 390
+      "lines": 435
     },
     {
       "path": "src/pagesExtra.jsx",
-      "size": 44343,
+      "size": 45333,
       "text": true,
-      "lines": 839
+      "lines": 861
     },
     {
       "path": "src/pagesFlash.jsx",
@@ -224,9 +224,9 @@
     },
     {
       "path": "src/styles.css",
-      "size": 128333,
+      "size": 129398,
       "text": true,
-      "lines": 2300
+      "lines": 2328
     },
     {
       "path": "src/ui.jsx",
@@ -236,9 +236,9 @@
     },
     {
       "path": "src/update.js",
-      "size": 57513,
+      "size": 58555,
       "text": true,
-      "lines": 1164
+      "lines": 1175
     },
     {
       "path": "src/wordFull.jsx",
@@ -307,6 +307,18 @@
       "lines": 228
     },
     {
+      "path": "tests/feature-v125-browser-check.mjs",
+      "size": 9902,
+      "text": true,
+      "lines": 153
+    },
+    {
+      "path": "tests/feature-v125-check.mjs",
+      "size": 6644,
+      "text": true,
+      "lines": 145
+    },
+    {
       "path": "tests/flash-eg-browser-check.mjs",
       "size": 7255,
       "text": true,
@@ -368,9 +380,9 @@
     },
     {
       "path": "tests/p1p2-check.mjs",
-      "size": 12150,
+      "size": 12774,
       "text": true,
-      "lines": 240
+      "lines": 251
     },
     {
       "path": "tests/pwa-browser-check.mjs",
@@ -530,7 +542,7 @@
     },
     {
       "path": "android/assets/index.html",
-      "size": 1188301,
+      "size": 1196143,
       "text": true,
       "lines": 109
     },
@@ -560,9 +572,9 @@
     },
     {
       "path": "src/data/examplesExtra.js",
-      "size": 85118,
+      "size": 88544,
       "text": true,
-      "lines": 734
+      "lines": 760
     },
     {
       "path": "src/data/polyphone.js",
