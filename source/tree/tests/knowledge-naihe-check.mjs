@@ -39,8 +39,8 @@ console.log('[3] 不出现两个「如何」混淆');
 const formsWithRuh = structs.filter(function (s) { return /(^|[\/（\s])如何($|[\/）\s])/.test(s.form); });
 ok(formsWithRuh.length === 1, '全表仅 1 条固定结构 form 含独立「如何」（实际 ' + formsWithRuh.length + ' 条）');
 
-console.log('[4] 规模不回归');
-ok(structs.length === 34, '固定结构仍为 34 条（实际 ' + structs.length + '）');
+console.log('[4] 规模与分组');
+ok(structs.length === 43, '固定结构 43 条（实际 ' + structs.length + '）');
 ok(new Set(structs.map(function (s) { return s.group; })).size === 5, '固定结构仍分 5 组');
 
 console.log('\n结果: ' + pass + ' 通过 / ' + fail + ' 失败');
