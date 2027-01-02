@@ -215,18 +215,23 @@ export function loadDictationRecords() {
   }
 }
 
-/** 保存某篇最近一次默写成绩：{ ok 默对句数, total 总句数, ts 时间 }。 */
+/** 保存某篇最近一组默写成绩：{ ok 默对句数, total 总句数, ts 时间, best 历史最佳正确率, group/groups 第几组/共几组 }。 */
 export function saveDictationRecord(textId, result) {
   if (!textId) return null;
   const records = loadDictationRecords();
   const prev = records[textId] || {};
   const total = Math.max(1, Number(result && result.total) || 0);
   const ok = Math.max(0, Math.min(total, Number(result && result.ok) || 0));
+  const pct = Math.round(ok / total * 100);
+  const group = Math.max(0, Number(result && result.group) || 0);
+  const groups = Math.max(0, Number(result && result.groups) || 0);
   const next = {
     ok: ok,
     total: total,
     ts: Number(result && result.ts) || Date.now(),
-    best: Math.max(Number(prev.best || 0), Math.round(ok / total * 100))
+    best: Math.max(Number(prev.best || 0), pct),
+    group: group || Number(prev.group || 0),
+    groups: groups || Number(prev.groups || 0)
   };
   records[textId] = next;
   try { window.localStorage.setItem(DICTATION_STORE_KEY, JSON.stringify(records)); } catch (e) { /* 忽略 */ }
