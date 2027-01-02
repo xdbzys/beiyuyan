@@ -205,7 +205,7 @@ export function PatternPage() {
         <h2>特殊句式</h2>
         <span className="muted">{syntaxPatterns.length} 类 / {syntaxPatterns.reduce(function (n, p) { return n + (p.examples || []).length; }, 0)} 条例句 / {syntaxPatterns.reduce(function (n, p) { return n + (p.structures || []).length; }, 0)} 个固定结构</span>
       </div>
-      <p className="muted">覆盖高考全部句式考点：判断句、被动句、省略句、四类倒装、疑问与反问句，以及 34 个固定结构的定式译法。每类给出标志词、判别规则、带出处与翻译的例句和考场提示，并与词条详情双向跳转。</p>
+      <p className="muted">覆盖高考全部句式考点：判断句、被动句、省略句、四类倒装、疑问与反问句，以及 {(syntaxPatterns.find(function (p) { return p.id === 'fixed'; }) || { structures: [] }).structures.length} 个固定结构的定式译法（含且夫、已而、既而、俄而、未几、无何、比及、至于、庶几、而已等高频时间 / 推论词）。每类给出标志词、判别规则、带出处与翻译的例句和考场提示，并与词条详情双向跳转。</p>
 
       <Segmented
         options={[{ value: 'browse', label: '句式浏览' }, { value: 'quiz', label: '句式自测' }]}
@@ -560,7 +560,7 @@ export function MePage() {
         <p className="muted">本库共 {app.words.length} 个文言词（高考必考实词 {shiStat.staple} + 必考虚词 {xuStat.staple}，另收 {shiStat.extra + xuStat.extra} 个高频补充），{totalSenses} 个义译、{app.index.allUnits.length} 条例句、{syntaxPatterns.length} 类特殊句式。掌握按「词」统计：一个词的全部义译都掌握才算这个词掌握。</p>
         <p className="muted">自动掌握：某个义译的全部例句都答对过（答错会撤掉该句标记）；也可以在任何词条或答题解析里手动标记。</p>
         <p className="muted">已标注 {words.filter(function (w) { return polyphoneOf(w.char); }).length} 个高考多音字（一音一义）、{words.filter(function (w) { return w.ancientModern && w.ancientModern.has; }).length} 个古今异义字、{words.filter(function (w) { return w.flexUsage && w.flexUsage.has; }).length} 个词类活用字。</p>
-        <p className="muted">课文默写：{dictIds.length ? '已默写 ' + dictIds.length + ' 篇，各篇最近一次合计 ' + dictOk + ' / ' + dictTotal + ' 句一次默对（' + dictRate + '%）。' : '尚未默写过课文，可在「课文」页任选篇目点「默写本篇」开始。'}</p>
+        <p className="muted">课文默写：{dictIds.length ? '已默写 ' + dictIds.length + ' 篇，各篇最近一组合计 ' + dictOk + ' / ' + dictTotal + ' 句一次默对（' + dictRate + '%）。' : '尚未默写过课文，可在「课文」页任选篇目点「默写本篇」开始。'}</p>
         <div className="meStatGrid">
           <div><b>{catStats.实词.done + catStats.虚词.done}</b><span>已掌握词</span></div>
           <div><b>{report.masteredSenses}</b><span>已掌握义项</span></div>
