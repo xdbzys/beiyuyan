@@ -30,10 +30,11 @@ const wunai = find('无乃……乎');
 ok(!!wunai, '存在「无乃……乎」固定结构条目');
 ok(hasAll(wunai.form, ['无乃', '乎', '欤', '耶']), '「无乃」form 含「乎/欤/耶」等可换语气词（实际：' + wunai.form + '）');
 
-console.log('[2] 「无乃……欤」与例句用字不再矛盾');
-const wunaiYu = structs.find(function (s) { return s.example.indexOf('无乃尔是过与') >= 0; });
-ok(!!wunaiYu, '存在「无乃尔是过与？」例句条目');
-ok(hasAll(wunaiYu.form, ['与', '欤']), '该条 form 采用「与（欤）」并存写法（实际：' + wunaiYu.form + '）');
+console.log('[2] 「无乃……与（欤）」不再重复成条，例句仍保留在规则里');
+const wunaiList = structs.filter(function (s) { return s.form.indexOf('无乃') >= 0; });
+ok(wunaiList.length === 1, '「无乃」只保留 1 条固定结构，不再拆成两条（实际 ' + wunaiList.length + ' 条）');
+ok(hasAll(wunaiList[0].form, ['与', '欤']), '该条 form 采用「与（欤）」并存写法（实际：' + wunaiList[0].form + '）');
+ok(rulesJoinedForCheck().indexOf('无乃尔是过与') >= 0, '「无乃尔是过与」例句保留在规则说明中');
 
 console.log('[3] 通用规律写进规则');
 const rulesJoined = fixed.rules.join(' ');
@@ -43,9 +44,11 @@ console.log('[4] markers 同步');
 ok(hasAll(fixed.markers.join(' '), ['得无', '无乃']), 'markers 含得无/无乃');
 ok(/得无[^\s]*[耶欤与]/.test(fixed.markers.join(' ')), 'markers 中得无写法体现语气词可换');
 
-console.log('[5] 规模不回归');
-ok(structs.length === 34, '固定结构仍为 34 条（实际 ' + structs.length + '）');
+console.log('[5] 规模与分组');
+ok(structs.length === 43, '固定结构 43 条（补齐高频时间 / 推论结构并去掉重复条后，实际 ' + structs.length + '）');
 ok(new Set(structs.map(function (s) { return s.group; })).size === 5, '固定结构仍分 5 组');
+
+function rulesJoinedForCheck() { return fixed.rules.join(' '); }
 
 console.log('\n结果: ' + pass + ' 通过 / ' + fail + ' 失败');
 if (fail) process.exit(1);
