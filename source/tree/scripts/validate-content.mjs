@@ -13,6 +13,7 @@ import { fileURLToPath } from 'node:url';
 import { words, syntaxPatterns, sources } from '../src/data/wordBank.js';
 import { examExamples } from '../src/data/examExamples.js';
 import { examplesExtra } from '../src/data/examplesExtra.js';
+import { sensesExtra } from '../src/data/sensesExtra.js';
 
 const DATA_FILE = 'src/data/wordBank.js';
 const EXAMPLE_FIELDS = ['text', 'source', 'author', 'era', 'context', 'translation', 'wordTranslation'];
@@ -62,6 +63,18 @@ function tooClose(a, b) {
   return false;
 }
 
+/** 校验口径必须与 App 一致：词库 = wordBank + sensesExtra 追加（按 id 去重，兼容已合并数据）。 */
+export function mergeSensesExtra(list) {
+  return (Array.isArray(list) ? list : []).map(function (w) {
+    const extra = w && Array.isArray(sensesExtra[w.id]) ? sensesExtra[w.id] : null;
+    if (!extra || !extra.length) return w;
+    const have = new Set((Array.isArray(w.senses) ? w.senses : []).map(function (s) { return s && s.id; }));
+    const add = extra.filter(function (s) { return s && !have.has(s.id); });
+    if (!add.length) return w;
+    return Object.assign({}, w, { senses: (Array.isArray(w.senses) ? w.senses : []).concat(add) });
+  });
+}
+
 export function validateContent(data) {
   const failures = [];
   const notes = [];
@@ -72,7 +85,7 @@ export function validateContent(data) {
   const fail = (code, loc, msg) => failures.push({ code, loc: DATA_FILE + ' :: ' + loc, msg });
   const note = (code, loc, msg) => notes.push({ code, loc: DATA_FILE + ' :: ' + loc, msg });
 
-  const list = Array.isArray(data && data.words) ? data.words : [];
+  const list = mergeSensesExtra(Array.isArray(data && data.words) ? data.words : []);
   const patterns = Array.isArray(data && data.syntaxPatterns) ? data.syntaxPatterns : [];
   const srcs = Array.isArray(data && data.sources) ? data.sources : [];
   const exams = Array.isArray(data && data.examExamples) ? data.examExamples : [];
