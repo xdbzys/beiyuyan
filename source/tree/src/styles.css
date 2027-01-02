@@ -2298,3 +2298,31 @@ html[data-theme="dark"] .topbar h1::before { color: #1c0f0a; background: linear-
 
 .inTextsBox .patternTag small { margin-left: 4px; font-size: 11px; color: var(--text-tertiary); font-weight: 400; }
 .inTextsBox .tagWrap { gap: 6px; }
+
+/* ============ 24. v1.25 默写错字诊断 + 易错字 Top 榜 ============ */
+.dictCharDiag { margin: 10px 0 0; }
+.dictCharChips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.dictCharChip {
+  border: 1px solid rgba(var(--byy-primary-rgb), 0.35);
+  color: var(--primary-dark);
+  background: rgba(var(--byy-primary-rgb), 0.08);
+  font-weight: 700;
+}
+.dictCharChip:active { background: rgba(var(--byy-primary-rgb), 0.18); }
+
+.wrongCharsCard { margin-top: 14px; }
+.wrongCharChips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.wrongCharChip {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  padding: 7px 12px;
+  border-radius: 12px;
+  border: 1px solid rgba(var(--byy-primary-rgb), 0.3);
+  background: rgba(var(--byy-primary-rgb), 0.07);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.wrongCharChip b { font-size: 17px; color: var(--primary-dark); }
+.wrongCharChip span { font-size: 11.5px; color: var(--text-tertiary); }
+.wrongCharChip:active { background: rgba(var(--byy-primary-rgb), 0.16); }
