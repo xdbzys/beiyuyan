@@ -47,6 +47,20 @@ function saveWrongFilter(v) {
   try { window.localStorage.setItem(WRONG_FILTER_KEY, JSON.stringify(v)); } catch (e) { /* 忽略 */ }
 }
 
+/** 错词搜索：字 / 例句 / 义译 / 词条释义 / 篇目 / 译文都能命中，不再只认字与例句。 */
+function wrongRowMatches(unit, query) {
+  const q = String(query || '').trim();
+  if (!q) return true;
+  if (!unit) return false;
+  const ex = unit.example || {};
+  const sense = unit.sense || {};
+  const hay = [
+    unit.word && unit.word.char, sense.gloss, sense.modern,
+    ex.text, ex.source, ex.translation, ex.wordTranslation
+  ].join(' ');
+  return hay.indexOf(q) >= 0;
+}
+
 /* ------------------------------------------------------------------ *
  * 错词记录按词归拢：词库「错词本」板块与底部「错词本」Tab 共用同一口径
  * ------------------------------------------------------------------ */
@@ -124,10 +138,10 @@ function WrongLibraryView() {
     const q = String(query || '').trim();
     if (!q) return groups;
     return groups.filter(function (g) {
-      const char = g.word && g.word.char ? g.word.char : '';
-      if (char.indexOf(q) >= 0) return true;
-      return g.items.some(function (row) {
-        return String(row.unit.example && row.unit.example.text || '').indexOf(q) >= 0;
+      return g.items.some(function (row) { return wrongRowMatches(row.unit, q); });
+    }).map(function (g) {
+      return Object.assign({}, g, {
+        items: g.items.filter(function (row) { return wrongRowMatches(row.unit, q); })
       });
     });
   }, [groups, query]);
@@ -151,7 +165,7 @@ function WrongLibraryView() {
       <div className="librarySubBar">
         <div className="searchInputWrap inline">
           <Icon name="search" size={16} />
-          <input className="searchInput" value={query} onChange={function (e) { setQuery(e.target.value); }} placeholder="搜索错字 / 例句" />
+          <input className="searchInput" value={query} onChange={function (e) { setQuery(e.target.value); }} placeholder="搜索字 / 例句 / 义译 / 篇目" />
         </div>
       </div>
       <WrongFilterBar filter={wf.filter} sort={wf.sort}
@@ -414,6 +428,9 @@ export function WordDetail(props) {
   const ancient = word.ancientModern && word.ancientModern.has ? (word.ancientModern.items || []) : [];
   const flex = word.flexUsage && word.flexUsage.has ? (word.flexUsage.items || []) : [];
   const related = relatedOf(word, app.index);
+  const inTexts = (Array.isArray(app.texts) ? app.texts : []).filter(function (t) {
+    return (t.paragraphs || []).join('').indexOf(word.char) >= 0;
+  });
   const masteredCount = senses.filter(function (s) { return senseMastery(s.id, app.progress, app.mastered, app.index).mastered; }).length;
   // 部分掌握：至少有一条例句答对但未全部掌握的义项数
   const partialCount = senses.filter(function (s) {
@@ -593,6 +610,30 @@ export function WordDetail(props) {
         </div>
       ) : null}
 
+      {inTexts.length ? (
+        <div className="relatedBox detailRelated inTextsBox">
+          <div className="relatedHead">课内篇目 · 出现「{word.char}」的课文（{inTexts.length} 篇）</div>
+          <div className="tagWrap">
+            {inTexts.map(function (t) {
+              return (
+                <button
+                  key={t.id}
+                  className="patternTag byy-tap"
+                  onClick={function () {
+                    app.setNav({ sourceFocus: t.id });
+                    app.closeDetail();
+                    app.setTab('source');
+                  }}
+                >
+                  {bookTitle(t)}<small>{(t.stage || '高中')} · {t.author}</small>
+                </button>
+              );
+            })}
+          </div>
+          <p className="hintTip">点篇名直接打开课文，正文中考点字可点开看本篇义项与考点例句。</p>
+        </div>
+      ) : null}
+
       {poly ? (
         <div className="polyBox">
           <div className="polyHead">多音字</div>
@@ -677,14 +718,18 @@ export function WordDetail(props) {
 export function WrongPage() {
   const app = useApp();
   const [expanded, setExpanded] = useState(null);
+  const [query, setQuery] = useState('');
   const [wf, setWf] = useState(loadWrongFilter);
   const [pageSize, setPageSize] = useState(100);
   const items = Array.isArray(app.wrongItems) ? app.wrongItems : [];
 
   const groups = useMemo(function () { return groupWrongItems(items, app.index); }, [items, app.index]);
   const rows = useMemo(function () {
-    return selectWrongRows(items, app.index, app.mastered, wf.filter, wf.sort);
-  }, [items, app.index, app.mastered, wf.filter, wf.sort]);
+    const list = selectWrongRows(items, app.index, app.mastered, wf.filter, wf.sort);
+    const q = String(query || '').trim();
+    if (!q) return list;
+    return list.filter(function (r) { return wrongRowMatches(r.unit, q); });
+  }, [items, app.index, app.mastered, wf.filter, wf.sort, query]);
 
   function patchWf(patch) {
     const next = Object.assign({}, wf, patch);
@@ -706,6 +751,12 @@ export function WrongPage() {
         <span className="muted">{items.length} 条错题 · 按词归拢</span>
       </div>
       <p className="muted">共 {items.length} 条；按知识类型筛选或按错误次数 / 最近错误 / 篇目排序，答对升一档，答错回到第一档。</p>
+      <div className="librarySubBar">
+        <div className="searchInputWrap inline">
+          <Icon name="search" size={16} />
+          <input className="searchInput" value={query} onChange={function (e) { setQuery(e.target.value); }} placeholder="搜索字 / 例句 / 义译 / 篇目" />
+        </div>
+      </div>
       <WrongFilterBar filter={wf.filter} sort={wf.sort}
         onFilter={function (v) { patchWf({ filter: v }); }}
         onSort={function (v) { patchWf({ sort: v }); }} />
@@ -723,7 +774,9 @@ export function WrongPage() {
       </div>
 
       {groups.length && rows.length ? groups.map(function (g) {
-        const groupRows = g.items.filter(function (r) { return visibleKeys.has(r.record.key); });
+        const groupRows = g.items.filter(function (r) {
+          return visibleKeys.has(r.record.key) && wrongRowMatches(r.unit, query);
+        });
         if (!groupRows.length) return null;
         return (
           <div className="errorSection" key={g.wordId}>
@@ -763,7 +816,10 @@ export function WrongPage() {
             })}
           </div>
         );
-      }) : <EmptyState kind="wrong" onAction={function () { app.setTab('learn'); }} />}
+      }) : (items.length ? (
+        <EmptyState kind="wrong" title="没有匹配的错题" desc="换一个字、义译或篇目关键词试试。" action="清空搜索"
+          onAction={function () { setQuery(''); }} />
+      ) : <EmptyState kind="wrong" onAction={function () { app.setTab('learn'); }} />)}
       {rows.length > pageSize ? (
         <div className="wrongPageMore">
           <button className="navBtn byy-tap" onClick={function () { setPageSize(function (n) { return n + 100; }); }}>
@@ -854,6 +910,18 @@ function bookTitle(t) {
   return name.startsWith('《') ? name : '《' + name + '》';
 }
 
+/** 把例句中的目标字标成 <mark>，方便一眼对上。 */
+function emphasizeChar(text, ch) {
+  const str = String(text || '');
+  const i = str.indexOf(ch);
+  if (i < 0) return str;
+  return (
+    <React.Fragment>
+      {str.slice(0, i)}<mark className="pickMark">{ch}</mark>{str.slice(i + 1)}
+    </React.Fragment>
+  );
+}
+
 export function TextPage() {
   const app = useApp();
   const [openId, setOpenId] = useState(app.nav.sourceFocus || null);
@@ -863,6 +931,8 @@ export function TextPage() {
   const [showComp, setShowComp] = useState(false); // 是否显示成分标注
   const [dictating, setDictating] = useState(false); // 是否进入「默写本篇」全屏默写
   const [dictRecords, setDictRecords] = useState(loadDictationRecords);
+  const [query, setQuery] = useState('');
+  const [onlyDictated, setOnlyDictated] = useState(false);
   const charToWords = app.index.charToWords || {};
 
   // 返回键逐级返回：默写页 → 课文详情里点开的字 → 课文详情（由应用层收起）。
@@ -904,9 +974,16 @@ export function TextPage() {
     });
   }, [app.texts, charToWords]);
 
-  const shown = stage === 'all'
-    ? list
-    : list.filter(function (item) { return (item.text.stage || '高中') === stage; });
+  const qText = String(query || '').trim();
+  const shown = list.filter(function (item) {
+    const t = item.text;
+    if (stage !== 'all' && (t.stage || '高中') !== stage) return false;
+    if (onlyDictated && !dictRecords[t.id]) return false;
+    if (!qText) return true;
+    const hay = [t.title, t.author, t.book, t.genre, t.note].concat(t.paragraphs || []).join(' ');
+    return hay.indexOf(qText) >= 0;
+  });
+  const dictCount = list.filter(function (item) { return !!dictRecords[item.text.id]; }).length;
   const current = list.find(function (item) { return item.text.id === openId; }) || null;
   const t = current ? current.text : null;
 
@@ -961,28 +1038,52 @@ export function TextPage() {
           })}
         </div>
 
-        <div className="textGrid">
-          {shown.map(function (item) {
-            const t = item.text;
-            return (
-              <button key={t.id} className="textCard" onClick={function () { setOpenId(t.id); setPicked(null); app.setNav({ sourceFocus: t.id }); }}>
-                <div className="textCardTop">
-                  <h3>{bookTitle(t)}</h3>
-                  <span className="freqTag">{t.genre}</span>
-                </div>
-                <p className="textCardMeta">{t.author} · {t.era} · {t.book}</p>
-                <div className="textCardTags">
-                  <span className="catTag shi">实词 {item.shiCount}</span>
-                  <span className="catTag xu">虚词 {item.xuCount}</span>
-                  {dictRecords[t.id] ? (
-                    <span className="catTag dictTag">默写 {Math.round(dictRecords[t.id].ok / Math.max(1, dictRecords[t.id].total) * 100)}%</span>
-                  ) : null}
-                </div>
-                <small className="textCardNote">{t.note}</small>
-              </button>
-            );
-          })}
+        <div className="textSearchBar">
+          <div className="searchInputWrap inline">
+            <Icon name="search" size={16} />
+            <input className="searchInput" value={query} onChange={function (e) { setQuery(e.target.value); }}
+              placeholder="搜索篇名 / 作者 / 名句" aria-label="搜索课文" />
+          </div>
+          <button className={'smallBtn byy-tap' + (onlyDictated ? ' on' : '')} aria-pressed={onlyDictated}
+            onClick={function () { setOnlyDictated(!onlyDictated); }}>
+            已默写 {dictCount}
+          </button>
         </div>
+        {(qText || onlyDictated) ? (
+          <p className="muted textFilterMeta">
+            筛出 {shown.length} / {list.length} 篇
+            <button className="linkBtn" onClick={function () { setQuery(''); setOnlyDictated(false); setStage('all'); }}>清空筛选</button>
+          </p>
+        ) : null}
+
+        {shown.length ? (
+          <div className="textGrid">
+            {shown.map(function (item) {
+              const t = item.text;
+              const rec = dictRecords[t.id];
+              return (
+                <button key={t.id} className="textCard" onClick={function () { setOpenId(t.id); setPicked(null); app.setNav({ sourceFocus: t.id }); }}>
+                  <div className="textCardTop">
+                    <h3>{bookTitle(t)}</h3>
+                    <span className="freqTag">{t.genre}</span>
+                  </div>
+                  <p className="textCardMeta">{t.author} · {t.era} · {t.book}</p>
+                  <div className="textCardTags">
+                    <span className="catTag shi">实词 {item.shiCount}</span>
+                    <span className="catTag xu">虚词 {item.xuCount}</span>
+                    {rec ? (
+                      <span className="catTag dictTag">默写最佳 {Math.max(Number(rec.best || 0), Math.round(rec.ok / Math.max(1, rec.total) * 100))}%</span>
+                    ) : null}
+                  </div>
+                  <small className="textCardNote">{t.note}</small>
+                </button>
+              );
+            })}
+          </div>
+        ) : (
+          <EmptyState kind="pattern" title="没有匹配的课文" desc="换个篇名、作者或名句关键词；也可以清空筛选看全部篇目。"
+            action="清空筛选" onAction={function () { setQuery(''); setOnlyDictated(false); setStage('all'); }} />
+        )}
       </section>
     );
   }
@@ -993,6 +1094,8 @@ export function TextPage() {
   const xuHits = hits.filter(function (w) { return w.category === '虚词'; });
 
   const judgeComp = !!app.settings.judgeComp;
+  const pickedMatch = picked ? (matchedByWord && matchedByWord[picked.id]) || null : null;
+  const pickedUnit = pickedMatch && pickedMatch.unitId ? app.index.unitById[pickedMatch.unitId] : null;
 
   return (
     <section className="panel textPage">
@@ -1019,7 +1122,9 @@ export function TextPage() {
         </div>
         {dictRecords[t.id] ? (
           <p className="dictRecordLine muted">
-            上次默写：{dictRecords[t.id].total} 句中一次默对 {dictRecords[t.id].ok} 句（{Math.round(dictRecords[t.id].ok / Math.max(1, dictRecords[t.id].total) * 100)}% · {dateKey(dictRecords[t.id].ts)}）
+            上次默写{dictRecords[t.id].group ? '：第 ' + dictRecords[t.id].group + (dictRecords[t.id].groups ? ' / ' + dictRecords[t.id].groups : '') + ' 组，' : '：'}
+            {dictRecords[t.id].total} 句中一次默对 {dictRecords[t.id].ok} 句（{Math.round(dictRecords[t.id].ok / Math.max(1, dictRecords[t.id].total) * 100)}% · {dateKey(dictRecords[t.id].ts)}）
+            {dictRecords[t.id].best ? ' · 最佳 ' + dictRecords[t.id].best + '%' : ''}
           </p>
         ) : (
           <p className="dictRecordLine muted">默写按「挖空考点字 / 留半句 / 整句默写」三种难度逐句检测，错句可重练。</p>
@@ -1064,6 +1169,29 @@ export function TextPage() {
             {picked.ancientModern && picked.ancientModern.has ? <span className="guTag">古今异义</span> : null}
             <button className="smallBtn pickClose" onClick={function () { setPicked(null); }}>关闭</button>
           </div>
+          {pickedUnit ? (
+            <div className="pickContext">
+              <div className="pickContextHead">
+                本篇考点例句
+                {pickedMatch.comp ? <span className="txtComp">{pickedMatch.comp}</span> : null}
+                <span className="pickContextSense">义项：{pickedMatch.sense.gloss}</span>
+              </div>
+              <p className="pickContextEg">{emphasizeChar(pickedUnit.example.text, picked.char)}</p>
+              <p className="pickContextMeta">
+                {pickedUnit.example.source}{pickedUnit.example.author ? ' · ' + pickedUnit.example.author : ''}{pickedUnit.example.era ? ' · ' + pickedUnit.example.era : ''}
+              </p>
+              {pickedUnit.example.translation ? <p className="pickContextTr">译：{pickedUnit.example.translation}</p> : null}
+              {pickedUnit.example.wordTranslation ? <p className="pickContextWord">此处：{pickedUnit.example.wordTranslation}</p> : null}
+              <div className="pickContextActions">
+                <button className="smallBtn byy-tap" onClick={function () {
+                  setPicked(null);
+                  app.startReview([pickedUnit]);
+                }}><Icon name="learn" size={13} /> 温习本篇这句</button>
+              </div>
+            </div>
+          ) : (
+            <p className="pickNoCtx muted">本篇暂未匹配到该字的考点例句，以下为词条通用义项。</p>
+          )}
           <p className="pickExam">{picked.examPoint}</p>
           {polyphoneOf(picked.char) ? (
             <p className="pickPoly"><b>多音：</b>{polyphoneOf(picked.char).readings.map(function (r) { return r.py + '＝' + r.meaning; }).join('；')}</p>
