@@ -11,7 +11,8 @@
  *   最小练习单位 = (wordId, senseId, exampleId) 三元组，即「例句 + 义项」，而非「词」。
  */
 import { createContext, useContext } from 'react';
-import { words, syntaxPatterns, sources } from './data/wordBank.js';
+import { words as baseWords, syntaxPatterns, sources } from './data/wordBank.js';
+import { sensesExtra } from './data/sensesExtra.js';
 import { texts } from './data/texts.js';
 import { COMPONENTS, EXAMPLE_COMP, SENSE_COMP, SENSE_POS } from './data/senseMeta.js';
 import { isInClassSource, scopeLabel } from './data/curriculum.js';
@@ -20,8 +21,21 @@ import { examExamples } from './data/examExamples.js';
 import { examplesExtra } from './data/examplesExtra.js';
 import { wordRelated } from './data/related.js';
 
+/**
+ * 补全义项合并：sensesExtra 按 wordId 追加到词条原有 senses 之后，
+ * 只新增义项、不改写原词条字段；全应用统一经这里取词库，保证背诵 / 词库 /
+ * 专项训练 / 干扰项 / 统计看到的都是同一份完整数据。
+ */
+export const words = baseWords.map(function (w) {
+  const extra = sensesExtra && Array.isArray(sensesExtra[w.id]) ? sensesExtra[w.id] : null;
+  if (!extra || !extra.length) return w;
+  return Object.assign({}, w, {
+    senses: (Array.isArray(w.senses) ? w.senses : []).concat(extra)
+  });
+});
+
 export {
-  words, syntaxPatterns, sources, texts, COMPONENTS, isInClassSource, scopeLabel,
+  syntaxPatterns, sources, texts, COMPONENTS, isInClassSource, scopeLabel,
   polyphoneOf, examExamples, examplesExtra, wordRelated
 };
 
