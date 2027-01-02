@@ -82,7 +82,7 @@ adb install -r /workspace/背语雁.apk                   # 覆盖升级（同�
 ### 5.2 原子发布顺序与缓存头建议
 
 1. 构建并本地跑通 `release-gate.mjs` + 回归测试。
-2. **先上传新 APK 与校验文件**（`deploy/背语雁.apk`），确认公网可下载且字节与本地 SHA-256 一致。
+2. **先上传新 APK 与校验文件**（`deploy/背文雁.apk`），确认公网可下载且字节与本地 SHA-256 一致。
 3. **再更新清单**（`version.json`、`app-update.json`、`deploy/app/app-update.json`）与官网首页。
 4. 清单更新失败时保留旧清单 + 新 APK：客户端仍指向旧清单，不会拉取到未声明的新包；重新上传清单即可完成发布或撤回。
 
@@ -110,7 +110,7 @@ GitHub Pages 静态托管建议缓存策略：APK / HTML 不可变发布可带�
 - [ ] `node scripts/validate-content.mjs` → `CONTENT_PASS: YES`
 - [ ] `node tests/p1p2-check.mjs` → 0 失败
 - [ ] `node scripts/release-gate.mjs` → 全项通过，APK 大小与 SHA-256 与清单一致
-- [ ] `node tests/p0-browser-check.mjs`、`node tests/wording-audit-check.mjs`、`node tests/p1p2-browser-check.mjs` → 0 失败、0 JS 异常
+- [ ] `node tests/p0-browser-check.mjs`、`node tests/wording-audit-check.mjs`、`node tests/p1p2-browser-check.mjs`、`node tests/feature-v124-browser-check.mjs` → 0 失败、0 JS 异常
 - [ ] `adb install -r /workspace/背语雁.apk` 覆盖安装成功，旧进度、错词本与设置不丢失
 - [ ] 手动检查更新 → 下载 → 校验 → 安装链路实测通过
 - [ ] 上传 APK 与校验文件后，再上传清单；公网 `curl -I` 与 `sha256sum` 核对一致
