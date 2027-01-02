@@ -907,7 +907,7 @@ export const shiciExtra = [
     examPoint: '考点：① 动词，迁移（「迁」）；② 动词，调动官职（「左迁」贬官、「再迁」升迁）；③ 动词，放逐（「迁之」）。「迁」的官职变动义是高频。',
     senses: [
       { id: 'qian-s1', gloss: '动词，迁移', modern: '迁移', scene: '本义。', usageHint: '「迁」指搬迁。', examples: [
-        { text: '战、守、迁皆不及施。', source: '《六国论》', author: '苏洵', era: '北宋', context: '论六国仓促亡国。', translation: '作战、防守、迁移都来不及实施。', wordTranslation: '迁，迁移' }
+        { text: '战、守、迁皆不及施。', source: '《指南录后序》', author: '文天祥', era: '南宋', context: '文天祥出使元营前记都城危急。', translation: '作战、防守、迁移（迁都）都来不及实施。', wordTranslation: '迁，迁移' }
       ] },
       { id: 'qian-s2', gloss: '动词，调动官职；放逐', modern: '贬官 / 升迁 / 放逐', scene: '官职变动用语。', usageHint: '「左迁」为贬官，「再迁」为升迁。', examples: [
         { text: '予左迁九江郡司马。', source: '《琵琶行》', author: '白居易', era: '唐', context: '白居易被贬。', translation: '我被贬为九江郡司马。', wordTranslation: '左迁，贬官' }
