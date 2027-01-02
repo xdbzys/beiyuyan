@@ -2,7 +2,7 @@
 
 高中文言文实词虚词**语境背诵**软件。最小练习单位为 `(wordId, senseId, exampleId)` 三元组，答案唯一绑定「例句 + 义项」；作答后按简化 SM-2 间隔重复排期，并以本地错词本沉淀薄弱点。
 
-当前版本 **v1.23.2 / versionCode 141**，包名 `com.beiyuyan.wenyan`，签名沿用 `android/beiyuyan.keystore`。
+当前版本 **v1.24.0 / versionCode 142**，包名 `com.beiyuyan.wenyan`，签名沿用 `android/beiyuyan.keystore`。
 
 ## 1. 交付形态与技术栈
 
@@ -28,7 +28,7 @@
 | `src/pagesLibrary.jsx` | 词库 / 词条详情 / 错词本 / 课内文言文页 |
 | `src/pagesExtra.jsx` | 句式页 / 我的页（进度、周报、设置、备份恢复、更新卡片） |
 | `src/update.js` | 双通道更新协议客户端与 `useUpdateCheck()` |
-| `src/data/` | 词库唯一事实来源：`wordBank.js`（138 词 / 340 义项 / 9 类句式）、`examplesExtra.js`、`examExamples.js`、`related.js`、`polyphone.js`、`senseMeta.js`、`texts*.js` |
+| `src/data/` | 词库唯一事实来源：`wordBank.js`（138 词 / 340 义项 / 9 类句式，另有 `sensesExtra.js` 补 61 个高频义项）、`examplesExtra.js`、`examExamples.js`、`related.js`、`polyphone.js`、`senseMeta.js`、`texts*.js` |
 | `scripts/validate-content.mjs` | 作者端词库内容质量校验（V01~V09），接入发布门禁 |
 | `scripts/release-gate.mjs` | 发布门禁：keystore、五处版本、APK 头/大小/SHA-256、清单字段、内容质量 |
 | `scripts/gen-manifests.mjs` | 生成三份清单、复制 APK、调用发布门禁 |
