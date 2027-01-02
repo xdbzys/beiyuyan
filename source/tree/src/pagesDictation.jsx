@@ -160,7 +160,10 @@ export function DictationView(props) {
     // 组末结算：只把「整组完整默完」的成绩记账，错句重练不覆盖本篇成绩
     if (!customQueue) {
       const s = markSummary(attempts, queue);
-      saveDictationRecord(text.id, { ok: s.ok, total: queue.length, ts: Date.now() });
+      saveDictationRecord(text.id, {
+        ok: s.ok, total: queue.length, ts: Date.now(),
+        group: pageIdx + 1, groups: pages.length
+      });
     }
     setPhase('summary');
   }
