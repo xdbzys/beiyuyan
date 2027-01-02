@@ -284,7 +284,7 @@ export const words = [
         scene: '前分句提出条件。',
         usageHint: '假设句「则」多在后分句。',
         examples: [
-          { text: '三人行，则必有我师。', source: '《论语》', author: '孔丘', era: '先秦', context: '孔子论好学。', translation: '几个人一起走，那么其中必定有可以做我老师的人。', wordTranslation: '那么，表条件' }
+          { text: '学而不思则罔，思而不学则殆。', source: '《论语·为政》', author: '孔丘', era: '先秦', context: '孔子论学与思必须结合。', translation: '只学习却不思考就会迷惑而无所得，只思考却不学习就会疑惑。', wordTranslation: '就、那么，表条件结果' }
         ] }
     ],
     gaokaoHints: [
@@ -1084,7 +1084,6 @@ export const syntaxPatterns = [
       { group: '疑问反问', form: '何遽……乎', meaning: '怎么……呢；难道……吗', example: '此何遽不为福乎？', source: '《塞翁失马》', translation: '这怎么就不能成为福气呢？' },
       { group: '揣测判断', form: '无乃……乎 / 与（欤）/ 耶', meaning: '恐怕……吧；莫不是……吧', example: '师劳力竭，远主备之，无乃不可乎？', source: '《烛之武退秦师》', translation: '军队疲劳力量耗尽，远方的主人又有了防备，恐怕不行吧？' },
       { group: '揣测判断', form: '得无（毋/微/非）……乎 / 与（欤）/ 邪 / 耶', meaning: '该不会……吧；莫非……吧；能不……吗', example: '日食饮得无衰乎？', source: '《触龙说赵太后》', translation: '每天的饮食该不会减少吧？' },
-      { group: '揣测判断', form: '无乃……与（欤）', meaning: '恐怕……吧（与上条同结构，句末换用「与/欤」，译法相同）', example: '无乃尔是过与？', source: '《论语·季氏将伐颛臾》', translation: '恐怕该责备你们吧？' },
       { group: '比较选择', form: '孰与', meaning: '与……相比，哪个更……', example: '我孰与城北徐公美？', source: '《邹忌讽齐王纳谏》', translation: '我与城北徐公比，谁更美？' },
       { group: '比较选择', form: '与……孰', meaning: '与……相比，谁……', example: '吾与徐公孰美？', source: '《邹忌讽齐王纳谏》', translation: '我与徐公比，谁更美？' },
       { group: '比较选择', form: '孰若', meaning: '哪里比得上', example: '与其杀是僮，孰若卖之？', source: '《童区寄传》', translation: '与其杀了这个孩子，哪里比得上卖掉他？' },
@@ -1098,6 +1097,16 @@ export const syntaxPatterns = [
       { group: '假设推论', form: '于是', meaning: '在这时；对此', example: '于是宾客无不变色离席。', source: '《口技》', translation: '在这时宾客们没有一个不变了脸色离开座位。' },
       { group: '假设推论', form: '然后', meaning: '这样以后', example: '然后知生于忧患而死于安乐也。', source: '《生于忧患，死于安乐》', translation: '这样以后才知道忧患使人生存、安乐使人衰亡。' },
       { group: '假设推论', form: '若夫 / 至若', meaning: '至于；像那', example: '若夫霪雨霏霏，连月不开。', source: '《岳阳楼记》', translation: '像那连绵的雨纷纷而下，接连几个月不放晴。' },
+      { group: '假设推论', form: '且夫', meaning: '再说；况且（用于句首另起一层）', example: '且夫水之积也不厚，则其负大舟也无力。', source: '《逍遥游》', translation: '再说水积得不深，那么它负载大船就没有力量。' },
+      { group: '假设推论', form: '已而', meaning: '不久；随后', example: '已而夕阳在山，人影散乱。', source: '《醉翁亭记》', translation: '不久夕阳落到山上，人的影子散乱交错。' },
+      { group: '假设推论', form: '既而', meaning: '不久；随后', example: '既而得其尸于井，因而化怒为悲。', source: '《促织》', translation: '不久在井里找到了儿子的尸体，于是转怒为悲。' },
+      { group: '假设推论', form: '俄而', meaning: '一会儿；不久', example: '俄而雪骤，公欣然曰。', source: '《世说新语·咏雪》', translation: '一会儿雪下得紧了，谢太傅高兴地说。' },
+      { group: '假设推论', form: '未几', meaning: '不久', example: '未几，夫齁声起，妇拍儿亦渐拍渐止。', source: '《口技》', translation: '不久，丈夫的鼾声响起来，妇人拍孩子也渐渐拍着拍着停了。' },
+      { group: '假设推论', form: '无何', meaning: '不久', example: '无何，宰以卓异闻。', source: '《促织》', translation: '不久，县令因才能卓异而闻名。' },
+      { group: '假设推论', form: '比及', meaning: '等到', example: '比及三年，可使有勇，且知方也。', source: '《论语·先进》', translation: '等到三年，可以使百姓有勇气，而且懂得道义。' },
+      { group: '假设推论', form: '至于', meaning: '说到；讲到', example: '至于斟酌损益，进尽忠言，则攸之、祎、允之任也。', source: '《出师表》', translation: '至于斟酌利弊、毫无保留地进献忠言，那是郭攸之、费祎、董允的责任。' },
+      { group: '假设推论', form: '庶几', meaning: '差不多；或许（表推测或希望）', example: '王之好乐甚，则齐国其庶几乎。', source: '《庄暴见孟子》', translation: '大王如果非常爱好音乐，那么齐国大概就治理得差不多了吧。' },
+      { group: '假设推论', form: '而已', meaning: '罢了', example: '我决起而飞，枪榆枋而止，时则不至，而控于地而已矣。', source: '《逍遥游》', translation: '我快速飞起，碰到榆树檀树就停下，有时飞不到，落在地上罢了。' },
       { group: '指代与判断', form: '所以', meaning: '用来……的；……的原因', example: '师者，所以传道受业解惑也。', source: '《师说》', translation: '老师，是用来传授道理、教授学业、解答疑难的人。' },
       { group: '指代与判断', form: '所以……者', meaning: '……的原因', example: '所以遣将守关者，备他盗之出入与非常也。', source: '《鸿门宴》', translation: '派遣将领把守函谷关的原因，是防备其他盗贼进入和意外变故。' },
       { group: '指代与判断', form: '有以', meaning: '有用来……的（办法）', example: '臣乃得有以报太子。', source: '《荆轲刺秦王》', translation: '我才能够有用来报答太子的办法。' },
