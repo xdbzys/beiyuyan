@@ -32,9 +32,9 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { appTip } from './core.js';
 
 /** 本地页面三段版本号，与清单 version / apkVersion / webVersion / versionName 一致。 */
-export const APP_VERSION = '1.24.0';
+export const APP_VERSION = '1.25.0';
 /** 本地版本码，与 APK android:versionCode / versionCode 一致。 */
-export const APP_VERSION_CODE = 142;
+export const APP_VERSION_CODE = 143;
 /** 产品标识，清单双重校验字段之一。 */
 export const PRODUCT = '背语雁';
 /** 安卓包名，清单双重校验字段之一。 */
@@ -70,6 +70,17 @@ const LAST_VERSION_KEY = 'wenyan_last_version';
  * 官网 deploy/changelog.json 由此同源生成，二者内容保持一致。
  */
 export const RELEASE_NOTES = [
+  {
+    version: 'v1.25.0',
+    items: [
+      '学习 · 温习节奏升级为自适应间隔：记得牢的句子温习越拉越开，老是忘的句子自动加密安排；初学期节奏不变，老记录自动兼容，无需任何设置',
+      '学习 · 每轮选题按「紧急度」排定：超期最久的先来、反复答错的惯犯优先，到期题超过一轮容量时保证最需要温习的句子一定入选',
+      '默写 · 小结新增「高频错字」诊断：自动聚合本组写错的字，点一下只重练含这个字的句子，薄弱字一目了然',
+      '统计 · 「我的」页新增「易错字 Top」：按答错次数列出薄弱字，点一下直接打开词条温习',
+      '内容 · 补充 8 条单例句义项的第二条真实课内例句（乃·于是、被·通披、是·判断、亡·灭亡、信·诚信、行·品行、易·容易、求·索求），全库例句增至 719 条',
+      '修复 · 全文文案统一为正式术语「温习」，与新功能命名保持一致'
+    ]
+  },
   {
     version: 'v1.24.0',
     items: [
