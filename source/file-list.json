@@ -2,7 +2,7 @@
   "files": [
     {
       "path": "README.md",
-      "size": 13640,
+      "size": 13689,
       "text": true,
       "lines": 157
     },
@@ -110,9 +110,9 @@
     },
     {
       "path": "scripts/gen-manifests.mjs",
-      "size": 28827,
+      "size": 29827,
       "text": true,
-      "lines": 600
+      "lines": 605
     },
     {
       "path": "scripts/pack-source.py",
@@ -140,21 +140,21 @@
     },
     {
       "path": "scripts/validate-content.mjs",
-      "size": 12101,
+      "size": 12860,
       "text": true,
-      "lines": 250
+      "lines": 263
     },
     {
       "path": "src/core.js",
-      "size": 77371,
+      "size": 78002,
       "text": true,
-      "lines": 1817
+      "lines": 1831
     },
     {
       "path": "src/dictation.js",
-      "size": 10495,
+      "size": 10803,
       "text": true,
-      "lines": 248
+      "lines": 253
     },
     {
       "path": "src/main.jsx",
@@ -176,13 +176,13 @@
     },
     {
       "path": "src/pagesDictation.jsx",
-      "size": 14620,
+      "size": 14684,
       "text": true,
-      "lines": 387
+      "lines": 390
     },
     {
       "path": "src/pagesExtra.jsx",
-      "size": 44116,
+      "size": 44343,
       "text": true,
       "lines": 839
     },
@@ -194,15 +194,15 @@
     },
     {
       "path": "src/pagesLearn.jsx",
-      "size": 70312,
+      "size": 71076,
       "text": true,
-      "lines": 1481
+      "lines": 1497
     },
     {
       "path": "src/pagesLibrary.jsx",
-      "size": 51856,
+      "size": 58308,
       "text": true,
-      "lines": 1109
+      "lines": 1237
     },
     {
       "path": "src/patternQuiz.js",
@@ -224,9 +224,9 @@
     },
     {
       "path": "src/styles.css",
-      "size": 126295,
+      "size": 128333,
       "text": true,
-      "lines": 2243
+      "lines": 2300
     },
     {
       "path": "src/ui.jsx",
@@ -236,9 +236,9 @@
     },
     {
       "path": "src/update.js",
-      "size": 56101,
+      "size": 57513,
       "text": true,
-      "lines": 1152
+      "lines": 1164
     },
     {
       "path": "src/wordFull.jsx",
@@ -301,6 +301,12 @@
       "lines": 145
     },
     {
+      "path": "tests/feature-v124-browser-check.mjs",
+      "size": 15252,
+      "text": true,
+      "lines": 228
+    },
+    {
       "path": "tests/flash-eg-browser-check.mjs",
       "size": 7255,
       "text": true,
@@ -332,13 +338,13 @@
     },
     {
       "path": "tests/knowledge-audit-check.mjs",
-      "size": 3048,
+      "size": 3383,
       "text": true,
-      "lines": 51
+      "lines": 54
     },
     {
       "path": "tests/knowledge-naihe-check.mjs",
-      "size": 3286,
+      "size": 3280,
       "text": true,
       "lines": 49
     },
@@ -524,7 +530,7 @@
     },
     {
       "path": "android/assets/index.html",
-      "size": 1145744,
+      "size": 1188301,
       "text": true,
       "lines": 109
     },
@@ -572,13 +578,19 @@
     },
     {
       "path": "src/data/senseMeta.js",
-      "size": 4533,
+      "size": 5170,
       "text": true,
-      "lines": 154
+      "lines": 180
+    },
+    {
+      "path": "src/data/sensesExtra.js",
+      "size": 46152,
+      "text": true,
+      "lines": 1307
     },
     {
       "path": "src/data/shiciExtra.js",
-      "size": 191345,
+      "size": 191384,
       "text": true,
       "lines": 2048
     },
@@ -602,9 +614,9 @@
     },
     {
       "path": "src/data/wordBank.js",
-      "size": 116492,
+      "size": 118805,
       "text": true,
-      "lines": 1139
+      "lines": 1148
     },
     {
       "path": "android/res/mipmap-hdpi/ic_launcher.png",
