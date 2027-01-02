@@ -8,7 +8,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import {
   DEFAULT_SETTINGS, appTip, buildReviewUnits, categoryCount, dailyTasks, forgettingRate,
   masteryStats, polyphoneOf, wordsInCategory, clearAllKeys, computeStreak, dateKey,
-  patternUnit, syntaxPatterns, useApp, weeklyReport, weeklyReportText, words
+  patternUnit, syntaxPatterns, topWrongChars, useApp, weeklyReport, weeklyReportText, words
 } from './core.js';
 import {
   ChipRow, EmptyState, ErrorState, ExampleCard, Icon, PageTip, ProgressBar, Segmented, SettingsRow, WordCard
@@ -405,6 +405,12 @@ export function MePage() {
     return out;
   }, [today]);
 
+  // 易错字 Top 榜（v1.25）：从作答日志聚合「两问没拿满分」的作答，按字统计出错次数
+  const wrongChars = useMemo(function () {
+    return topWrongChars(app.studyLog, 6);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [app.studyLog]);
+
   function exportBackup() {
     const payload = {
       app: 'wenyan_recite',
@@ -615,6 +621,22 @@ export function MePage() {
           })}
         </div>
       </div>
+
+      {wrongChars.length ? (
+        <div className="calendarSection wrongCharsCard">
+          <h3>易错字 Top（按答错次数）</h3>
+          <p className="muted">从最近的作答记录里统计「成分 + 义译」两问没拿满分的字，点一下直接打开词条温习。</p>
+          <div className="wrongCharChips">
+            {wrongChars.map(function (c) {
+              return (
+                <button key={c.wordId} className="wrongCharChip" onClick={function () { app.openDetail(c.wordId); }}>
+                  <b>{c.char}</b><span>错 {c.n} 次</span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      ) : null}
 
       <h3 className="sectionTitle">设置</h3>
       <p className="hintTip">
