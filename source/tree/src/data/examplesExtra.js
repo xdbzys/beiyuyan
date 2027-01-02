@@ -731,4 +731,30 @@ export const examplesExtra = {
   'shu4-s1': [
     { text: '珠可历历数也。', source: '《核舟记》', author: '魏学洢', era: '明', context: '写核舟窗上刻的对联与珠子。', scene: '「数」读 shǔ，动词，清点、计算。', translation: '珠子可以清清楚楚地数出来。', wordTranslation: '清点、计算（shǔ）' }
   ],
+
+  /* ===================== v1.25 单例句义项再补充（8 条） ===================== */
+  'nai-s4': [
+    { text: '乃令张良留谢。', source: '《鸿门宴》', author: '司马迁', era: '西汉', context: '刘邦借如厕脱身，安排张良留下代为辞谢。', scene: '「乃」承接上文，表动作紧接发生，译「于是、就」。', translation: '（刘邦）就让张良留下来辞谢。', wordTranslation: '于是、就' }
+  ],
+  'bei-s3': [
+    { text: '将军身被坚执锐，伐无道，诛暴秦。', source: '《陈涉世家》', author: '司马迁', era: '西汉', context: '陈胜动员士卒起义反秦。', scene: '「被」通「披」，穿着铠甲，读 pī；是高考通假高频点。', translation: '将军亲身穿着坚固的铠甲、拿着锐利的武器，讨伐无道的暴君，诛灭残暴的秦朝。', wordTranslation: '通「披」，穿着' }
+  ],
+  'shi3-s3': [
+    { text: '斯是陋室，惟吾德馨。', source: '《陋室铭》', author: '刘禹锡', era: '唐', context: '刘禹锡以陋室自明心志。', scene: '文言的「是」多为指示代词，此处作动词表判断，是判断句标志。', translation: '这是简陋的屋子，只是我的品德使它芳名远播。', wordTranslation: '是，表判断的动词' }
+  ],
+  'wang2-s3': [
+    { text: '战败而亡，诚不得已。', source: '《六国论》', author: '苏洵', era: '北宋', context: '苏洵论燕赵后亡非战之罪。', scene: '「亡」是动词，国家灭亡；与「亡矢遗镞」的「丢失」义区分。', translation: '战败而灭亡，实在是不得已。', wordTranslation: '灭亡' }
+  ],
+  'xin-s3': [
+    { text: '信义著于四海，总揽英雄，思贤如渴。', source: '《隆中对》', author: '陈寿', era: '西晋', context: '诸葛亮向刘备分析曹操不可争、孙权不可图，刘备可成大业。', scene: '「信义」是名词，诚信、信义，与「失信」相对。', translation: '诚信仁义闻名于天下，广泛招纳英雄，思慕贤才如饥似渴。', wordTranslation: '诚信、信义' }
+  ],
+  'xing2-s3': [
+    { text: '其志洁，其行廉。', source: '《屈原列传》', author: '司马迁', era: '西汉', context: '司马迁评屈原其人。', scene: '「行」是名词，品行、行为，读 xíng；与「行为无过」同义。', translation: '他的志向高洁，他的品行方正廉正。', wordTranslation: '品行，名词' }
+  ],
+  'yi5-s3': [
+    { text: '天下事有难易乎？为之，则难者亦易矣；不为，则易者亦难矣。', source: '《为学》', author: '彭端淑', era: '清', context: '彭端淑以蜀鄙二僧为喻勉励子侄立志为学。', scene: '「易」与「难」相对，形容词，容易；句中两用，是对比论证典型。', translation: '天下的事情有困难和容易之分吗？去做了，那么难的也变得容易了；不去做，那么容易的也变难了。', wordTranslation: '容易' }
+  ],
+  'qiu-s3': [
+    { text: '求人可使报秦者，未得。', source: '《廉颇蔺相如列传》', author: '司马迁', era: '西汉', context: '秦王假意以十五城易璧，赵王寻求回复秦国的使者。', scene: '「求」是动词，寻求、索求；「可使报秦者」是定语后置。', translation: '想找一个可以派去回复秦国的使者，没有找到。', wordTranslation: '寻求、索求' }
+  ],
 };
