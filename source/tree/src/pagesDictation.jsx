@@ -115,9 +115,14 @@ export function DictationView(props) {
     const g = gradeDictation(input, plan.answer);
     const rec = attempts[plan.idx] || { tries: 0, first: false, revealed: false };
     const first = rec.tries === 0 ? g.ok : rec.first;
+    // 错字诊断（v1.25）：本次提交答错时，逐空比对拿到写错的字，记进该句的作答记录，
+    // 组末小结据此聚合「高频错字」，并可一键只重练含某个错字的句子。
+    const badChars = g.ok ? [] : markDictation(input, plan.answer)
+      .filter(function (m) { return !m.ok; })
+      .map(function (m) { return m.ch; });
     setAttempts(function (m) {
       const next = Object.assign({}, m);
-      next[plan.idx] = { tries: rec.tries + 1, first: first, revealed: rec.revealed };
+      next[plan.idx] = { tries: rec.tries + 1, first: first, revealed: rec.revealed, badChars: badChars };
       return next;
     });
     setMarks(g.ok ? null : markDictation(input, plan.answer));
@@ -168,12 +173,37 @@ export function DictationView(props) {
     setPhase('summary');
   }
 
-  function retryWrong() {
+  function retryWrong(onlyChar) {
+    // 注意：按钮若直接 onClick={retryWrong}，React 会把事件对象传进来；
+    // 只有显式传字符串（错字 chip）才走「只练含该字的句子」分支。
+    const ch = typeof onlyChar === 'string' && onlyChar ? onlyChar : '';
     const s = markSummary(attempts, queue);
-    if (!s.wrong.length) return;
-    setCustomQueue(s.wrong);
+    let list = s.wrong;
+    if (ch) {
+      // 「只练含错字 X 的句子」：挑出诊断里写过这个字的错句
+      list = s.wrong.filter(function (p) {
+        const bc = (attempts[p.idx] && attempts[p.idx].badChars) || [];
+        return bc.indexOf(ch) >= 0;
+      });
+      if (!list.length) return;
+    }
+    setCustomQueue(list);
     clearRound();
     setPhase('run');
+  }
+
+  /** 组末错字诊断：把错句里写错的字按出现次数聚合（v1.25）。 */
+  function charDiagnosis(attemptMap, wrongList) {
+    const counts = new Map();
+    wrongList.forEach(function (p) {
+      const bc = (attemptMap[p.idx] && attemptMap[p.idx].badChars) || [];
+      bc.forEach(function (ch) {
+        const cur = counts.get(ch) || { ch: ch, n: 0 };
+        cur.n += 1;
+        counts.set(ch, cur);
+      });
+    });
+    return Array.from(counts.values()).sort(function (a, b) { return b.n - a.n || a.ch.localeCompare(b.ch); });
   }
 
   /** 温习错句考点：把错句中被挖空的考点字对应词条组成队列，进独立温习界面。 */
@@ -236,6 +266,7 @@ export function DictationView(props) {
     const s = markSummary(attempts, queue);
     const total = queue.length;
     const pct = Math.round((s.ok / total) * 100);
+    const diag = s.wrong.length ? charDiagnosis(attempts, s.wrong) : [];
     return (
       <section className="panel dictPage">
         {head}
@@ -248,6 +279,20 @@ export function DictationView(props) {
             aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct}><i style={{ width: pct + '%' }} /></div>
           {s.wrong.length ? (
             <React.Fragment>
+              {diag.length ? (
+                <div className="dictCharDiag">
+                  <span className="muted">本组高频错字（点一下只练含这个字的句子）：</span>
+                  <div className="dictCharChips">
+                    {diag.map(function (c) {
+                      return (
+                        <button key={c.ch} className="smallBtn dictCharChip" onClick={function () { retryWrong(c.ch); }}>
+                          「{c.ch}」× {c.n}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              ) : null}
               <h4 className="dictWrongHead">需重练的句子（{s.wrong.length}）</h4>
               <ul className="dictWrongList">
                 {s.wrong.map(function (p) {
