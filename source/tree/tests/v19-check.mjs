@@ -34,7 +34,7 @@ const structs = patterns.reduce((n, p) => n + (p.structures || []).length, 0);
 const examples = patterns.reduce((n, p) => n + (p.examples || []).length, 0);
 check('句式共 9 类', patterns.length === 9, patterns.length + ' 类');
 check('每类都有例句', patterns.every((p) => (p.examples || []).length >= 3), patterns.map((p) => (p.examples || []).length).join('/'));
-check('固定结构 34 条', structs === 34, structs + ' 条');
+check('固定结构 43 条', structs === 43, structs + ' 条');
 check('固定结构分 5 组', new Set(patterns.find((p) => p.id === 'fixed').structures.map((s) => s.group)).size === 5);
 check('每条固定结构都有例句与译文', patterns.find((p) => p.id === 'fixed').structures.every((s) => s.example && s.translation && s.source));
 const covered = ['judgment', 'passive', 'omission', 'obj-front', 'attrib-post', 'adverbial-post', 'subject-post', 'interrogative', 'fixed'];
