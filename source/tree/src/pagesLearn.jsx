@@ -153,6 +153,7 @@ export function LearnPage(props) {
   const [result, setResult] = useState(null);
   const [countdown, setCountdown] = useState(0);
   const [stats, setStats] = useState(EMPTY_STATS);
+  const [roundWrong, setRoundWrong] = useState([]);
   const [fuzzyHint, setFuzzyHint] = useState('');
   const [rejudged, setRejudged] = useState(false);
   const [todayStarted, setTodayStarted] = useState(false);
@@ -276,6 +277,7 @@ export function LearnPage(props) {
     setFillText('');
     setResult(null);
     setStats(EMPTY_STATS);
+    setRoundWrong([]);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   // 注意：不要把 app.wrongItems 放进依赖——commit() 每次答题都会 setWrongItems 返回新数组引用，
   // 会触发本 effect 重建队列并把 DONE 解析状态冲回 Q1。错词本的内容刷新由切库 / 换词性 /
@@ -640,6 +642,11 @@ export function LearnPage(props) {
         bySense: bySense
       };
     });
+    if (!r.allOk) {
+      setRoundWrong(function (prev) {
+        return prev.some(function (x) { return x.unitId === unit.unitId; }) ? prev : prev.concat([unit]);
+      });
+    }
   }
 
   function handleQ2Choice(i) {
@@ -683,6 +690,10 @@ export function LearnPage(props) {
       };
     });
     appTip(targetOk ? '已改判为答对，本题不计入新增题量' : '已改判为答错，已收进错词本', '手滑改判', 1800);
+    setRoundWrong(function (prev) {
+      if (targetOk) return prev.filter(function (x) { return x.unitId !== unit.unitId; });
+      return prev.some(function (x) { return x.unitId === unit.unitId; }) ? prev : prev.concat([unit]);
+    });
   }
 
   /** 长按词条 → 标记已掌握并跳过当前循环（触摸与鼠标均支持，桌面另有等价按钮）。 */
@@ -1015,6 +1026,11 @@ export function LearnPage(props) {
         </p>
         <p className="muted">涉及 {senseKeys.length} 个义译 · 新增错题 {stats.wrongAdded} 条 · 连续 {computeStreak(app.studyLog)} 天</p>
         <div className="summaryActions">
+          {roundWrong.length ? (
+            <button className="navBtn" onClick={function () { app.startReview(roundWrong.slice()); }}>
+              <Icon name="refresh" size={14} /> 重练本轮错题（{roundWrong.length}）
+            </button>
+          ) : null}
           <button className="primary" onClick={function () { setRoundKey(function (k) { return k + 1; }); }}><Icon name="refresh" size={15} /> 开始新一轮</button>
           <button className="navBtn" onClick={function () {
             // 独立温习界面下先关闭温习态，再跳错词本，避免 reviewOpen 残留挡住目标页。
