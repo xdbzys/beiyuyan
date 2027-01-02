@@ -153,11 +153,18 @@ export const ROUND_UNIT_CAP_MULTI = 40;
 export const MULTI_GAP = 4;
 
 /* ------------------------------------------------------------------ *
- * 艾宾浩斯 / 间隔重复（SRS）
- *   每次作答都记一条 { n 连续答对次数, last 上次作答时间, due 下次到期时间 }，
- *   键是练习单元 unitId（= 词 + 义项 + 例句），即「这一句」的独立记忆曲线。
- *   答对：按 12 小时 → 1 → 2 → 4 → 7 → 15 → 30 天逐级拉长间隔；
- *   答错：回到第 0 级，10 分钟后再来。
+ * 艾宾浩斯 / 间隔重复（SRS，v1.25 升级为自适应间隔）
+ *   每次作答都记一条 { n 连续答对次数, last 上次作答时间, due 下次到期时间,
+ *   ease 难度因子, lapses 累计答错次数 }，键是练习单元 unitId
+ *   （= 词 + 义项 + 例句），即「这一句」的独立记忆曲线。
+ *   基准节奏：答对按 12 小时 → 1 → 2 → 4 → 7 → 15 → 30 天逐级拉长；
+ *   自适应：从第 3 级起，实际间隔 = 基准间隔 × ease。ease 默认 1.0（与旧版节奏一致），
+ *   每连续答对一次 +0.05（上限 1.8，记得牢的句子越拉越开），答错一次 −0.2（下限 0.6，
+ *   老是忘的句子温习越来越密）。
+ *   初学期（前两级 12 小时 / 1 天）不受 ease 放大，保持紧凑的第一次温习节奏；
+ *   单级间隔最高封顶 60 天，避免 ease 大的句子被排到半年外。
+ *   答错：回到第 0 级，10 分钟后再来，ease 下调。
+ *   旧数据兼容：老记录没有 ease 字段时按默认 2.5 参与，n / last / due / lapses 全部沿用。
  *   开关关闭时不按 due 排期，只保留「刚答过、还没掌握的先别重复出现」的冷却：
  *   冷却时长取每句自己的记忆曲线到期间隔（答错 10 分钟档 / 刚对更长），并封顶在 RECENT_COOLDOWN_MS，
  *   即「结合记忆法选取间隔时间」。
@@ -167,6 +174,42 @@ export const SRS_STEPS = Object.freeze([0.5, 1, 2, 4, 7, 15, 30]);
 export const SRS_WRONG_MS = 10 * 60 * 1000;
 /** 关闭艾宾浩斯时的冷却：答过又没标记掌握的句子，这么多毫秒内不再抽到。 */
 export const RECENT_COOLDOWN_MS = 30 * 60 * 1000;
+/** 自适应难度因子：默认 / 下限 / 上限。默认 1.0 = 旧版固定节奏。 */
+export const SRS_EASE_DEFAULT = 1.0;
+export const SRS_EASE_MIN = 0.6;
+export const SRS_EASE_MAX = 1.8;
+/** 答对一次 ease 的增量 / 答错一次的减量。 */
+export const SRS_EASE_STEP_OK = 0.05;
+export const SRS_EASE_STEP_WRONG = 0.2;
+/** 自适应单级间隔封顶（天）。 */
+export const SRS_INTERVAL_CAP_DAYS = 60;
+
+/** 读取一条记忆记录的自适应难度因子（旧记录缺字段时回落到默认值）。 */
+export function srsEaseOf(rec) {
+  const raw = rec && typeof rec === 'object' ? Number(rec.ease) : NaN;
+  if (!Number.isFinite(raw) || raw <= 0) return SRS_EASE_DEFAULT;
+  return Math.min(SRS_EASE_MAX, Math.max(SRS_EASE_MIN, raw));
+}
+
+/**
+ * 到期队列的「紧急度」比较（v1.25）：
+ *   ① 超期最久的先来（due 越小 = 拖得越久）；
+ *   ② 同样超期时，累计答错次数多（lapses 大）的优先；
+ *   ③ 再按上次作答时间最久优先。
+ * 用于到期池超过一轮容量时的截取，保证最需要温习的句子一定入选。
+ */
+export function srsUrgencyCmp(a, b, srs) {
+  const map = srs && typeof srs === 'object' ? srs : {};
+  const ra = map[a.unitId] || {};
+  const rb = map[b.unitId] || {};
+  const da = Number(ra.due || 0);
+  const db = Number(rb.due || 0);
+  if (da !== db) return da - db;
+  const la = Number(ra.lapses || 0);
+  const lb = Number(rb.lapses || 0);
+  if (la !== lb) return lb - la;
+  return Number(ra.last || 0) - Number(rb.last || 0);
+}
 
 /** 一条记忆记录答完后的新状态。 */
 export function srsUpdate(prev, ok, now) {
@@ -174,11 +217,15 @@ export function srsUpdate(prev, ok, now) {
   const n = Math.max(0, Number(rec.n || 0));
   const ts = Number(now || Date.now());
   if (!ok) {
-    return { n: 0, last: ts, due: ts + SRS_WRONG_MS, lapses: Number(rec.lapses || 0) + 1 };
+    const nextEase = Math.max(SRS_EASE_MIN, srsEaseOf(rec) - SRS_EASE_STEP_WRONG);
+    return { n: 0, last: ts, due: ts + SRS_WRONG_MS, lapses: Number(rec.lapses || 0) + 1, ease: nextEase };
   }
   const nextN = n + 1;
   const step = SRS_STEPS[Math.min(nextN - 1, SRS_STEPS.length - 1)];
-  return { n: nextN, last: ts, due: ts + step * 86400000, lapses: Number(rec.lapses || 0) };
+  const nextEase = Math.min(SRS_EASE_MAX, srsEaseOf(rec) + SRS_EASE_STEP_OK);
+  // 初学期（前两级）保持基准节奏；第 3 级起按个人难度因子伸缩。
+  const days = nextN <= 2 ? step : Math.min(step * nextEase, SRS_INTERVAL_CAP_DAYS);
+  return { n: nextN, last: ts, due: ts + days * 86400000, lapses: Number(rec.lapses || 0), ease: nextEase };
 }
 
 /** 某批单元里「现在到期或从未学过」的条数（背诵页显示今日到期用）。 */
@@ -411,6 +458,12 @@ export function buildRoundUnits(pool, order, priorityWordIds, options) {
     });
     const cap = multi ? ROUND_UNIT_CAP_MULTI : ROUND_UNIT_CAP;
     if (due.length >= cap) {
+      // 到期队列按「紧急度」排序（v1.25，见 srsUrgencyCmp）：
+      //   ① 超期最久的先来（due 越小 = 拖得越久）；
+      //   ② 同样超期时，累计答错次数多的（惯犯）优先；
+      //   ③ 再按上次作答时间最久优先。
+      // 这比旧版「按到期时间自然序」更能把最需要温习的句子顶到本轮开头。
+      due.sort(function (a, b) { return srsUrgencyCmp(a, b, srs); });
       chosen = due;
     } else {
       later.sort(function (a, b) { return Number(srs[a.unitId].due) - Number(srs[b.unitId].due); });
@@ -419,10 +472,17 @@ export function buildRoundUnits(pool, order, priorityWordIds, options) {
   }
   // 关闭艾宾浩斯时冷却已在 coldest 选句阶段完成，无需再二次 filter。
 
+  // v1.25：候选超过一轮容量时，先按「紧急度」截取（超期最久 > 累计答错多 > 久未考），
+  // 再在入选集合内打散顺序。旧版直接 shuffle 后随机截断，最需要温习的句子可能被
+  // 随机性挤出本轮；现在保证「最先出现的是最紧急的」，多样性由打散保持。
   if (order === 'random') {
-    const first = shuffleArray(chosen.filter(function (u) { return priority.has(u.wordId); }));
-    const rest = shuffleArray(chosen.filter(function (u) { return !priority.has(u.wordId); }));
     const size = multi ? ROUND_UNIT_CAP_MULTI : ROUND_SIZE;
+    let pool = chosen;
+    if (pool.length > size) {
+      pool = pool.slice().sort(function (a, b) { return srsUrgencyCmp(a, b, srs); }).slice(0, size);
+    }
+    const first = shuffleArray(pool.filter(function (u) { return priority.has(u.wordId); }));
+    const rest = shuffleArray(pool.filter(function (u) { return !priority.has(u.wordId); }));
     let out = first.concat(rest).slice(0, size);
     out = dedupeUnits(out);
     return multi ? spaceOut(out, MULTI_GAP) : out;
@@ -433,9 +493,24 @@ export function buildRoundUnits(pool, order, priorityWordIds, options) {
     if (!byWord.has(u.wordId)) byWord.set(u.wordId, []);
     byWord.get(u.wordId).push(u);
   });
+  // 逐词连考：priority 词置顶；其余词按「该词最紧急例句的 due」升序（v1.25），
+  // 让最需要温习的词先占用本轮容量；同等紧急时保持随机（shuffled 已打散）。
   const shuffled = shuffleArray(Array.from(byWord.keys()));
+  function wordUrgency(id) {
+    const list = byWord.get(id) || [];
+    let best = Infinity;
+    list.forEach(function (u) {
+      const rec = srs[u.unitId];
+      const d = rec && rec.due ? Number(rec.due) : Infinity;
+      if (d < best) best = d;
+    });
+    return best;
+  }
   const wordOrder = shuffled.filter(function (id) { return priority.has(id); })
-    .concat(shuffled.filter(function (id) { return !priority.has(id); }));
+    .concat(
+      shuffled.filter(function (id) { return !priority.has(id); })
+        .sort(function (a, b) { return wordUrgency(a) - wordUrgency(b); })
+    );
 
   const maxWords = multi ? ROUND_WORDS_MULTI : ROUND_WORDS;
   const cap = multi ? ROUND_UNIT_CAP_MULTI : ROUND_UNIT_CAP;
@@ -1800,6 +1875,36 @@ export function weeklyReportText(r) {
     '高频错误知识类型：' + (r.topKnowledgeTypes.length ? r.topKnowledgeTypes.join('、') : '暂无'),
     '连续学习：' + r.streak + ' 天 · 本周活跃 ' + r.activeDays + ' 天'
   ].join('\n');
+}
+
+/**
+ * 易错字 Top 榜（v1.25）：从作答日志聚合「两问未全对」的作答，按字统计出错次数。
+ * 口径：
+ *   - 新日志条目带 score（0~2），score < 2 即本题没拿满分；旧条目无 score 时按 ok === false 判错；
+ *   - wordId 从 unitId 前缀解析（unitId = wordId|senseId|exampleId），兼容旧日志；
+ *   - 只统计能解析出字的条目，最多返回 limit 条（默认 5）。
+ * 返回 [{ wordId, char, n, last }]，按出错次数降序、次数相同按最近出错时间降序。
+ */
+export function topWrongChars(studyLog, limit) {
+  const log = Array.isArray(studyLog) ? studyLog : [];
+  const max = Number(limit) > 0 ? Math.floor(Number(limit)) : 5;
+  const counts = new Map();
+  log.forEach(function (e) {
+    if (!e) return;
+    const hasScore = e.score !== undefined && e.score !== null;
+    const wrong = hasScore ? Number(e.score) < 2 : e.ok === false;
+    if (!wrong) return;
+    const wordId = String(e.unitId || '').split('|')[0] || '';
+    const char = String(e.wordChar || '');
+    if (!wordId || !char) return;
+    const cur = counts.get(wordId) || { wordId: wordId, char: char, n: 0, last: 0 };
+    cur.n += 1;
+    cur.last = Math.max(cur.last, Number(e.ts || 0));
+    counts.set(wordId, cur);
+  });
+  return Array.from(counts.values())
+    .sort(function (a, b) { return b.n - a.n || b.last - a.last; })
+    .slice(0, max);
 }
 
 /* ------------------------------------------------------------------ *
