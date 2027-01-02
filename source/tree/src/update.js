@@ -32,9 +32,9 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { appTip } from './core.js';
 
 /** 本地页面三段版本号，与清单 version / apkVersion / webVersion / versionName 一致。 */
-export const APP_VERSION = '1.23.2';
+export const APP_VERSION = '1.24.0';
 /** 本地版本码，与 APK android:versionCode / versionCode 一致。 */
-export const APP_VERSION_CODE = 141;
+export const APP_VERSION_CODE = 142;
 /** 产品标识，清单双重校验字段之一。 */
 export const PRODUCT = '背语雁';
 /** 安卓包名，清单双重校验字段之一。 */
@@ -70,6 +70,18 @@ const LAST_VERSION_KEY = 'wenyan_last_version';
  * 官网 deploy/changelog.json 由此同源生成，二者内容保持一致。
  */
 export const RELEASE_NOTES = [
+  {
+    version: 'v1.24.0',
+    items: [
+      '内容 · 补齐 61 个高考高频义项（全库 401 个义项 / 711 条例句）：信（诚信 / 信任 / 随意）、治（医治 / 训练）、望（盼望 / 农历十五）、行（品行 / 将要）、坐（坐下 / 座位）、族（家族）、卒（士兵 / 死）等「摘要里讲了却练不到」的义项全部可背可考',
+      '内容 · 修正 2 处例句错误：「战、守、迁皆不及施」正为文天祥《指南录后序》；「则」表条件改用《论语·为政》「学而不思则罔」原句',
+      '内容 · 固定结构由 34 条改为 43 条：去掉重复的「无乃……与（欤）」条目，补齐且夫、已而、既而、俄而、未几、无何、比及、至于、庶几、而已 10 个高频结构',
+      '学习 · 课文点字新增「本篇考点例句」卡：给出该字在本篇对应的义项、成分、原句、翻译与一键温习，不再只给通用义项',
+      '学习 · 词条详情新增「课内篇目」：列出该字出现的全部课文，一键跳到课文原文',
+      '学习 · 课文页支持按篇名 / 作者 / 名句搜索，并可只看已默写篇目；默写记录按组保存，显示「第几组 / 共几组」与历史最佳正确率',
+      '学习 · 背诵小结新增「重练本轮错题」；错词本支持按字 / 例句 / 义译 / 篇目搜索'
+    ]
+  },
   {
     version: 'v1.23.2',
     items: [
