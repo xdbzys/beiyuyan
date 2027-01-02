@@ -89,16 +89,27 @@ t('错词知识类型归类与筛选集合完备', () => {
 });
 
 console.log('=== 3) 简化 SM-2 / 模糊匹配 / 遗忘率与周报 ===');
-t('SM-2 答对逐级拉长、答错回落 10 分钟', () => {
+t('SM-2 答对逐级拉长（v1.25 自适应间隔）、答错回落 10 分钟', () => {
   const now = 1700000000000;
+  const near = (a, b) => Math.abs(a - b) < 1e-6;
   let rec = null;
-  for (let i = 0; i < 4; i += 1) rec = srsUpdate(rec, true, now);
+  rec = srsUpdate(rec, true, now);
+  assert.ok(near(rec.due - now, 0.5 * 86400000));   // 初学期第 1 级：12 小时，不受 ease
+  assert.ok(near(rec.ease, 1.05));
+  rec = srsUpdate(rec, true, now);
+  assert.ok(near(rec.due - now, 1 * 86400000));     // 初学期第 2 级：1 天，不受 ease
+  assert.ok(near(rec.ease, 1.1));
+  rec = srsUpdate(rec, true, now);
+  assert.ok(near(rec.due - now, 2 * 1.15 * 86400000)); // 第 3 级起按 ease 伸缩
+  assert.ok(near(rec.ease, 1.15));
+  rec = srsUpdate(rec, true, now);
   assert.equal(rec.n, 4);
-  assert.equal(rec.due - now, 4 * 86400000);
+  assert.ok(near(rec.ease, 1.2));
   const bad = srsUpdate(rec, false, now);
   assert.equal(bad.n, 0);
   assert.equal(bad.due - now, 10 * 60 * 1000);
   assert.equal(bad.lapses, 1);
+  assert.ok(near(bad.ease, 1.0));                   // 答错 ease 回落 0.2，下次间隔变密
 });
 t('下次温习提示可解释（分钟 / 小时 / 天 / 到期）', () => {
   const now = 1700000000000;
